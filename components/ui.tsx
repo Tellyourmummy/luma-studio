@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { KIND, NET, ST, kindOf, type Network } from '@/lib/constants';
+import { AssistantToggle } from './Assistant';
 
 /* ------------------------------------------------------------ toast */
 const ToastCtx = createContext<(m: string, ms?: number) => void>(() => {});
@@ -76,7 +77,7 @@ export function Bar({ crumb, title, children }: { crumb?: React.ReactNode; title
   return (
     <header className="bar">
       <div className="tt">{crumb && <span className="crumb">{crumb}</span>}<h1>{title}</h1></div>
-      <div className="tools">{children}</div>
+      <div className="tools">{children}<AssistantToggle /></div>
     </header>
   );
 }
