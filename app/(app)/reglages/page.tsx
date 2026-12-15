@@ -12,7 +12,7 @@ import type { Settings } from '@/lib/types';
 type IgKey = 'post' | 'carrousel' | 'story' | 'reel';
 const WEEKS = 4.33;
 const perWeek = (n: number) => (n / WEEKS).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-const SECTIONS = [['reseaux', 'Réseaux'], ['volumes', 'Volumes mensuels'], ['auto', 'Calendrier et stratégie automatique'], ['buffer', 'Buffer'], ['slack', 'Alertes Slack'], ['figma', 'Figma'], ['reprise', 'Reprise des données']] as const;
+const SECTIONS = [['reseaux', 'Réseaux'], ['volumes', 'Volumes mensuels'], ['auto', 'Calendrier et stratégie automatique'], ['labo', 'Labo'], ['buffer', 'Buffer'], ['slack', 'Alertes Slack'], ['figma', 'Figma'], ['reprise', 'Reprise des données']] as const;
 
 function Stepper({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   const set = (v: number) => onChange(Math.max(0, Math.min(200, Math.round(v) || 0)));
@@ -44,6 +44,9 @@ export default function Reglages() {
   const [figma, setFigma] = useState('');
   const [nets, setNets] = useState<Network[]>(DEFAULT_NETWORKS);
   const [start, setStart] = useState(DEFAULT_START);
+  const [labAuto, setLabAuto] = useState(true);
+  const [labDay, setLabDay] = useState(5);
+  const [labCount, setLabCount] = useState(6);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [edit, setEdit] = useState<Rhythm>('standard');
@@ -53,6 +56,7 @@ export default function Reglages() {
     setDef(x.default_rhythm); setAuto(x.auto_strategy); setDay(x.auto_strategy_day); setFigma(x.figma_file_key ?? '');
     setNets(x.networks?.length ? x.networks : DEFAULT_NETWORKS);
     setStart(startOf(x));
+    setLabAuto(x.lab_auto ?? true); setLabDay(x.lab_day ?? 5); setLabCount(x.lab_count ?? 6);
   }
   useEffect(() => { if (s && !dirty) { load(s); setEdit(s.default_rhythm); } }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -74,7 +78,7 @@ export default function Reglages() {
   async function save() {
     setSaving(true);
     const { data: u } = await supabase().auth.getUser();
-    const { error } = await supabase().from('settings').update({ volumes: vol, default_rhythm: def, auto_strategy: auto, auto_strategy_day: day, figma_file_key: figma.trim() || null, networks: ordered, start_month: start, updated_by: u.user?.id }).eq('id', 1);
+    const { error } = await supabase().from('settings').update({ volumes: vol, default_rhythm: def, auto_strategy: auto, auto_strategy_day: day, figma_file_key: figma.trim() || null, networks: ordered, start_month: start, ...(s && 'lab_auto' in s ? { lab_auto: labAuto, lab_day: labDay, lab_count: labCount } : {}), updated_by: u.user?.id }).eq('id', 1);
     setSaving(false);
     if (error) toast(/networks/.test(error.message) ? 'Lance d’abord la migration 0005_facebook.sql dans Supabase.' : /start_month/.test(error.message) ? 'Lance d’abord la migration 0006_debut_calendrier.sql dans Supabase.' : 'Enregistrement impossible : ' + error.message);
     else { setDirty(false); toast('Réglages enregistrés.'); }
@@ -170,6 +174,25 @@ export default function Reglages() {
               <div className="genbox">{auto
                 ? <>Prochain lancement : <b>le {next.run}</b>, vers 8 h, pour la stratégie de <b>{next.target}</b>. Si ce mois a déjà un brief, Claude le suit ; s’il est déjà proposé ou en préparation, rien n’est relancé.</>
                 : <>Désactivé : les stratégies ne se lancent qu’à la main, depuis la page Stratégie.</>}</div>
+            </div>
+          </section>
+
+          <section className="panel" id="labo">
+            <div className="ptitle"><h2>Labo</h2><span className="note">Chaque mois, Claude invente de nouveaux modèles à la charte (à partir des résultats et de vos retours). Ils n’entrent dans les créations qu’une fois validés dans la page Labo.</span></div>
+            <div className="pbody" style={{ display: 'grid', gap: 16 }}>
+              {s && !('lab_auto' in s) && <div className="errbox">Lance d’abord la migration 0007_labo.sql dans Supabase.</div>}
+              <label className="switch">
+                <input type="checkbox" role="switch" checked={labAuto} onChange={(e) => touch(setLabAuto)(e.target.checked)} />
+                <span className="track" aria-hidden="true"><span /></span>
+                Lancer automatiquement un run du labo chaque mois
+              </label>
+              <div className="form" style={{ opacity: labAuto ? 1 : 0.5 }}>
+                <label>Jour du run<select value={labDay} disabled={!labAuto} onChange={(e) => touch(setLabDay)(Number(e.target.value))}>{Array.from({ length: 28 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>Le {d}</option>)}</select></label>
+                <label>Modèles par run<select value={labCount} disabled={!labAuto} onChange={(e) => touch(setLabCount)(Number(e.target.value))}>{[3, 4, 6, 8, 10, 12].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+              </div>
+              <div className="genbox">{labAuto
+                ? <>Le {labDay} de chaque mois, vers 8 h : {labCount} nouveaux modèles à valider{labDay < day ? <>, avant la stratégie du {day}</> : null}. Alerte Slack quand ils sont prêts.</>
+                : <>Désactivé : les runs ne se lancent qu’à la main, depuis la page Labo.</>}</div>
             </div>
           </section>
 

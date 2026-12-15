@@ -72,6 +72,14 @@ Ouvre un mois dans **Stratégie**, écris un brief court et clique **Lancer la p
 ## Début du calendrier
 Supabase → **SQL Editor** → colle `supabase/migrations/0006_debut_calendrier.sql` → **Run**. Le studio commence en **janvier 2027** (modifiable dans **Réglages → Calendrier et stratégie automatique**) : les mois d'avant sont masqués de la stratégie, des batchs (rangés dans « Archives »), du tableau de bord, de la liste À faire, de la publication et de l'assistant. Rien n'est supprimé.
 
+## Labo de modèles
+Supabase → **SQL Editor** → colle `supabase/migrations/0007_labo.sql` → **Run**. Rien d'autre à configurer (même routine « Production »).
+
+- **Labo** (menu Produire) : les modèles proposés par Claude, avec un aperçu (démo + titre long) et un lien Figma. **Valider** fait entrer le modèle dans les créations, **Refuser** l'écarte ; le commentaire est relu au run suivant. **Catalogue** : modèles validés, nombre de contenus qui les utilisent et taux d'engagement de leurs posts publiés (vs la moyenne du compte). **Lancer un run** : nombre de modèles et ce que l'équipe veut explorer.
+- Run automatique chaque mois (le 5 par défaut, 6 modèles) : **Réglages → Labo**. Alerte Slack quand les modèles sont prêts (interrupteur « Design »).
+- En production, Claude mélange recettes de base et modèles validés (70 % éprouvé / 20 % variations / 10 % nouveautés, jamais deux couvertures identiques d'affilée), contrôle chaque slide (styles, couleurs, marges) et enregistre son empreinte : c'est ce qui alimente le rapport créatif utilisé par la stratégie et le labo.
+- Run 1 (avant le lancement) : 13 modèles sur la page Figma « 🧪 Labo — run 1 ».
+
 ## Facebook
 1. Supabase → **SQL Editor** → colle `supabase/migrations/0005_facebook.sql` → **Run** (réseau autorisé, volumes Facebook par défaut, réglage « Réseaux actifs », libellés Slack).
 2. Tant que la page Facebook n'est pas connectée dans Buffer, laisse Facebook désactivé dans **Réglages → Réseaux actifs** (un brief peut quand même le cocher).

@@ -29,6 +29,13 @@ Tu travailles sans personne : décide seul, ne pose aucune question. Données lu
 - TikTok : un nombre de vidéos. Pinterest : un nombre d'épingles.
 Respecte ces volumes à ±10 % (les contenus gardés en mise à jour comptent dedans).
 
+## Rapport créatif (itération sur les résultats)
+`node scripts/studio.mjs report --months 3` et `node scripts/studio.mjs layouts`. Le rapport dit ce qui a été le plus vu (modèles, fonds, placements), ce qui a le mieux marché (`meilleurs`, taux d'engagement face à `engagementMoyen`) et ce qui a déçu (`moinsBons`).
+- Répartis le mois en **70 / 20 / 10** : ~70 % de formats et angles éprouvés (types de contenus, piliers et modèles qui performent), ~20 % de variations, ~10 % d'essais (nouveaux modèles validés du labo, nouveaux formats de tendance).
+- Quand un modèle sert vraiment le sujet, écris-le dans `notes` : « Piste visuelle : L005 avant/après » (la production reste libre si le sujet demande autre chose).
+- Résume l'orientation créative du mois en une phrase dans `summary` (ce qu'on garde, ce qu'on teste) et mets un KPI de test dans `kpis` (« Couvertures sans photo : engagement ≥ moyenne du compte »).
+- Sans données publiées (avant le lancement), vise la variété : chaque modèle validé apparaît au moins une fois en piste visuelle.
+
 ## Veille (WebSearch puis WebFetch des pages utilisées), au moins 7 recherches distinctes
 algorithme Instagram actuel ; algorithme et formats Facebook (si Facebook est dans le brief) ; tendances et formats TikTok du moment (formats, sons, memes réutilisables en format, jamais leurs images) ; tendances Pinterest (Pinterest Predicts, recherches saisonnières) ; dating / relations chez les 20-40 ans ; bien-être et confiance en soi ; temps forts du mois en France ; meilleurs horaires par réseau. Ne cite que des pages ouvertes. Chaque tendance retenue débouche sur au moins une proposition.
 

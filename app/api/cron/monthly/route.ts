@@ -4,9 +4,11 @@ import { fireRoutine, routineText } from '@/lib/routine';
 import { MOIS } from '@/lib/constants';
 import { bufferConfigured } from '@/lib/server/buffer';
 import { syncBuffer } from '@/lib/server/buffer-sync';
+import { launchLab } from '@/lib/server/labo';
 
-// Appelée chaque matin par Vercel Cron. Le jour choisi (15 par défaut, heure de Madrid),
-// lance la stratégie du mois suivant si elle n'est pas déjà faite ou en cours.
+// Appelée chaque matin par Vercel Cron (heure de Madrid) :
+//  • le jour du labo (5 par défaut), lance un run du labo s'il n'y en a pas déjà eu un ce mois-ci ;
+//  • le jour de la stratégie (15 par défaut), lance la stratégie du mois suivant si elle n'est pas déjà faite ou en cours.
 export const maxDuration = 120;
 
 export async function GET(request: Request) {
@@ -22,19 +24,32 @@ export async function GET(request: Request) {
   }
 
   const { data: settings } = await db.from('settings').select('*').eq('id', 1).single();
-  if (!settings?.auto_strategy) return NextResponse.json({ buffer, skipped: 'désactivé' });
-
   const parts = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Madrid', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
   const day = get('day'), month = get('month') - 1, year = get('year');
-  const force = new URL(request.url).searchParams.get('force') === '1';
-  if (day !== settings.auto_strategy_day && !force) return NextResponse.json({ buffer, skipped: `jour ${day}` });
+  const params = new URL(request.url).searchParams;
+  const force = params.get('force') === '1';
+
+  // Labo : un run automatique par mois, le jour choisi.
+  let labo: unknown = 'non';
+  if (settings?.lab_auto && (day === (settings.lab_day ?? 5) || params.get('labo') === '1')) {
+    const since = new Date(Date.UTC(year, month, 1)).toISOString();
+    const { data: done } = await db.from('lab_runs').select('id').eq('source', 'cron').gte('created_at', since).limit(1);
+    if (done?.length && params.get('labo') !== '1') labo = `déjà fait (${done[0].id})`;
+    else {
+      const r = await launchLab(db, { source: 'cron', count: settings.lab_count ?? 6, notes: 'Run automatique du mois : s’appuyer sur le rapport créatif (modèles les plus vus, les plus performants, retours de l’équipe).' });
+      labo = r.ok ? { id: r.id, fired: true } : { id: r.id ?? null, fired: false, error: r.error };
+    }
+  }
+
+  if (!settings?.auto_strategy) return NextResponse.json({ buffer, labo, skipped: 'désactivé' });
+  if (day !== settings.auto_strategy_day && !force) return NextResponse.json({ buffer, labo, skipped: `jour ${day}` });
 
   const next = new Date(year, month + 1, 1);
   const id = `p${next.getFullYear()}${String(next.getMonth() + 1).padStart(2, '0')}`;
-  if (settings.start_month && id < settings.start_month) return NextResponse.json({ buffer, skipped: `${id} avant le début du calendrier (${settings.start_month})` });
+  if (settings.start_month && id < settings.start_month) return NextResponse.json({ buffer, labo, skipped: `${id} avant le début du calendrier (${settings.start_month})` });
   const { data: plan } = await db.from('plans').select('id,status').eq('id', id).maybeSingle();
-  if (plan && !['brouillon', 'erreur'].includes(plan.status)) return NextResponse.json({ buffer, skipped: `${id} déjà ${plan.status}` });
+  if (plan && !['brouillon', 'erreur'].includes(plan.status)) return NextResponse.json({ buffer, labo, skipped: `${id} déjà ${plan.status}` });
 
   const now = new Date().toISOString();
   if (!plan) {
@@ -50,5 +65,5 @@ export async function GET(request: Request) {
   const fire = await fireRoutine(text);
   await db.from('runs').insert({ kind: 'strategie', mode: 'preparer', targets: [id], source: 'cron', status: fire.ok ? 'envoye' : fire.reason === 'non_configure' ? 'non_configure' : 'erreur', session_url: fire.ok ? fire.sessionUrl : null, error: fire.ok ? null : fire.message });
   if (!fire.ok) await db.from('plans').update({ status: plan?.status ?? 'brouillon', error: `Lancement automatique du ${day} impossible : ${fire.message}` }).eq('id', id);
-  return NextResponse.json({ buffer, id, fired: fire.ok });
+  return NextResponse.json({ buffer, labo, id, fired: fire.ok });
 }
