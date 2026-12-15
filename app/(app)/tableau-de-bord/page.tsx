@@ -10,7 +10,7 @@ import type { Batch, BufferPostRow, BufferStat, Item, Plan, Proposal, Run, Setti
 
 type M = Record<string, number>;
 type Scope = 'tous' | Network;
-const NETS: Network[] = ['instagram', 'tiktok', 'pinterest'];
+const NETS: Network[] = ['instagram', 'facebook', 'tiktok', 'pinterest'];
 const nf = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 });
 const fmtN = (v?: number) => (v === undefined || Number.isNaN(v) ? '—' : nf.format(v));
 const has = (m: M, k: string) => typeof m[k] === 'number';

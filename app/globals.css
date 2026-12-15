@@ -248,7 +248,7 @@ input[type=range]{padding:0;min-height:28px;accent-color:var(--esp);border:0}
 .rcard b{font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}
 .rcard .rl{display:flex;gap:8px;align-items:center;font-weight:600}
 .rcard.on{border-color:var(--esp);box-shadow:0 0 0 1px var(--esp)}
-.netcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.netcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
 .netcard{border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
 .netcard header{display:grid;gap:6px;padding:12px 14px;border-bottom:1px solid var(--line);justify-items:start}
 .netcard .rows{display:grid;gap:2px;padding:8px 14px;flex:1;align-content:start}
@@ -377,3 +377,5 @@ th.num{text-align:right}
 .todo .tx small{color:var(--mute);font-size:12px}
 .todo .chip{margin-left:6px}
 @media (max-width:1100px){.content.dash{grid-template-columns:1fr}.todo{position:static;order:-1}}
+.netpick{display:grid;gap:12px}
+.netpick .switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}

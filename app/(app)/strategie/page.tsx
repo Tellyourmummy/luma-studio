@@ -60,7 +60,7 @@ export default function StrategyOverview() {
           <Kpi n={plans.filter((p) => p.status === 'converti').length} label="mois en production" />
         </div>
         <p className="note" style={{ margin: 0 }}>
-          Coche les mois à préparer puis « Lancer la stratégie ». Ouvre un mois pour écrire son brief : sujets à aborder absolument, recommandations, sujets à éviter et rythme. Chaque mois a trois calendriers : Instagram, TikTok et Pinterest.
+          Coche les mois à préparer puis « Lancer la stratégie ». Ouvre un mois pour écrire son brief : sujets à aborder absolument, recommandations, sujets à éviter et rythme. Chaque mois a un calendrier par réseau coché dans son brief (Instagram, Facebook, TikTok, Pinterest).
         </p>
         <div className="mgrid">
           {months.map((m) => {
@@ -83,7 +83,7 @@ export default function StrategyOverview() {
                   <>
                     {p?.name && <div style={{ fontSize: 14, fontWeight: 500 }}>{p.name.split('—').slice(1).join('—').trim() || p.name}</div>}
                     <div className="mnets">
-                      {NETWORKS.map((n) => {
+                      {NETWORKS.filter((n) => list.some((x) => x.network === n.id) || (p?.brief?.networks ?? []).includes(n.id)).map((n) => {
                         const nl = list.filter((x) => x.network === n.id);
                         const c: Record<string, number> = {};
                         nl.forEach((x) => { const k = kindOf(x.type, x.format); c[k] = (c[k] ?? 0) + 1; });

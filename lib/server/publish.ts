@@ -2,11 +2,12 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { plain } from '@/lib/constants';
 import type { Item } from '@/lib/types';
+import type { Network } from '@/lib/constants';
 import { BufferError, createPost, deletePost, madridToUtc, uploadFromUrl, type CreatePost } from './buffer';
 
 export type BufferCfg = {
   organization_id?: string;
-  channels?: Partial<Record<'instagram' | 'tiktok' | 'pinterest', string>>;
+  channels?: Partial<Record<Network, string>>;
   pinterest_board?: string;
   pinterest_link?: string;
   last_sync?: string;
@@ -77,14 +78,18 @@ export async function scheduleItem(db: SupabaseClient, itemId: string, paths: st
 
     const text = String(it.caption ?? '').trim();
     const hook = plain(it.hook).trim();
-    if (it.network === 'instagram') {
+    if (it.network === 'instagram' || it.network === 'facebook') {
+      // Facebook reprend les formats d'Instagram : post (une ou plusieurs photos), story, reel.
+      const meta = (type: 'post' | 'story' | 'reel') => (it.network === 'instagram'
+        ? { instagram: { type, shouldShareToFeed: type !== 'story' } }
+        : { facebook: { type } });
       if (it.type === 'story') {
         // Une story par écran, à une minute d'écart pour garder l'ordre.
         for (let k = 0; k < assets.length; k++) {
-          created.push(await createPost({ channelId, text: '', dueAt: new Date(new Date(dueAt).getTime() + k * 60_000).toISOString(), assets: [assets[k]], metadata: { instagram: { type: 'story', shouldShareToFeed: false } } }));
+          created.push(await createPost({ channelId, text: '', dueAt: new Date(new Date(dueAt).getTime() + k * 60_000).toISOString(), assets: [assets[k]], metadata: meta('story') }));
         }
       } else {
-        created.push(await createPost({ channelId, text: cut(text, 2200), dueAt, assets, metadata: { instagram: { type: it.type === 'reel' ? 'reel' : 'post', shouldShareToFeed: true } } }));
+        created.push(await createPost({ channelId, text: cut(text, it.network === 'facebook' ? 5000 : 2200), dueAt, assets, metadata: meta(it.type === 'reel' ? 'reel' : 'post') }));
       }
     } else if (it.network === 'tiktok') {
       created.push(await createPost({ channelId, text: cut(text, 2200), dueAt, assets, metadata: { tiktok: { title: cut(hook, 90) } } }));

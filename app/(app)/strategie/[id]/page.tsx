@@ -6,14 +6,13 @@ import { Bar, ConfirmButton, Dialog, Ital, Kpi, NetTag, Seg, Status, TypeTag, us
 import { useLaunch } from '@/components/Launch';
 import { useLive } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
-import { briefOf, ensurePlan, ALL_NETWORKS } from '@/lib/plans';
+import { briefOf, ensurePlan } from '@/lib/plans';
 import {
-  DEFAULT_VOLUMES, IG_KINDS, JOURS, KIND, NET, NETWORKS, PRIO, RHYTHMS, fmtDate, fromKind, isoDay, kindOf, monthFromId, plain,
+  DEFAULT_NETWORKS, DEFAULT_VOLUMES, JOURS, KIND, NET, NET_KINDS, NETWORKS, PRIO, RHYTHMS, fmtDate, fromKind, isoDay, kindOf, monthFromId, plain,
   type Kind, type Network, type Rhythm,
 } from '@/lib/constants';
 import type { Brief, Plan, Proposal, RhythmLine, Settings, Topic } from '@/lib/types';
 
-const NET_KINDS: Record<Network, Kind[]> = { instagram: IG_KINDS, tiktok: ['video'], pinterest: ['pin'] };
 
 export default function MonthPage() {
   const { id } = useParams<{ id: string }>();
@@ -42,6 +41,7 @@ export default function MonthPage() {
   const locked = st === 'en_preparation';
   const retained = list.filter((x) => x.status === 'retenue');
   const toAdd = retained.filter((x) => !x.item_id);
+  const nets = NETWORKS.filter((n) => (brief.networks ?? DEFAULT_NETWORKS).includes(n.id) || list.some((x) => x.network === n.id));
   const netList = list.filter((x) => x.network === net && (kf === 'tous' || kindOf(x.type, x.format) === kf));
 
   async function saveBrief(next: Brief) {
@@ -142,7 +142,7 @@ export default function MonthPage() {
           <>
             <div className="kpis">
               <Kpi n={list.length} label="contenus proposés" />
-              {NETWORKS.map((n) => <Kpi key={n.id} n={list.filter((x) => x.network === n.id).length} label={n.label} />)}
+              {nets.map((n) => <Kpi key={n.id} n={list.filter((x) => x.network === n.id).length} label={n.label} />)}
               <Kpi n={kcount('reel') + kcount('video')} label="vidéos (reels + TikTok)" />
               <Kpi n={retained.length} label="retenus" />
             </div>
@@ -170,7 +170,7 @@ export default function MonthPage() {
         {(list.length > 0 || st === 'proposition' || st === 'converti') && (
           <section className="panel">
             <div className="tabs" role="tablist" aria-label="Réseaux">
-              {NETWORKS.map((n) => (
+              {nets.map((n) => (
                 <button key={n.id} role="tab" type="button" aria-selected={net === n.id && view !== 'tendances'} style={{ ['--tc' as string]: n.color }} onClick={() => { setNet(n.id); setKf('tous'); if (view === 'tendances') setView('calendrier'); }}>
                   {n.label}<span className="n">{list.filter((x) => x.network === n.id).length}</span>
                 </button>
@@ -198,12 +198,12 @@ export default function MonthPage() {
               <span><b>{toAdd.length}</b> contenu(s) à produire{p?.batch_id ? ` · ${retained.length - toAdd.length} déjà en production` : ''}</span>
               <span style={{ fontSize: 12, opacity: 0.75 }}>
                 {toAdd.length
-                  ? NETWORKS.map((n) => `${n.label} ${toAdd.filter((x) => x.network === n.id).length}`).join(' · ')
+                  ? nets.map((n) => `${n.label} ${toAdd.filter((x) => x.network === n.id).length}`).join(' · ')
                   : 'Retiens les contenus à produire : case à cocher en vue Liste, bouton « Retenir » dans un contenu, ou « Tout retenir ».'}
               </span>
             </span>
             <span className="sp" />
-            {!locked && list.some((x) => x.status === 'proposee' && !x.item_id) && <button type="button" className="sm" disabled={busy} onClick={() => bulk('retenue', true)}>Tout retenir (3 réseaux)</button>}
+            {!locked && list.some((x) => x.status === 'proposee' && !x.item_id) && <button type="button" className="sm" disabled={busy} onClick={() => bulk('retenue', true)}>Tout retenir ({nets.length} réseaux)</button>}
             {p?.batch_id && <Link className="btn sm" href={`/batchs/${p.batch_id}`}>Ouvrir le batch</Link>}
             <button type="button" className="sm" disabled={!toAdd.length || busy || locked} onClick={() => toBatch(false)}>
               {p?.batch_id ? 'Ajouter au batch sans lancer' : 'Créer le batch sans lancer'}
@@ -231,7 +231,7 @@ export default function MonthPage() {
       )}
       {redo && (
         <Dialog title={<>Tout refaire ?</>} narrow onClose={() => setRedo(false)}>
-          <p style={{ margin: 0 }}>Claude reprend la stratégie de {m.month} depuis zéro : nouvelle veille, nouveau rythme, nouvelles propositions sur les trois réseaux, en suivant ton brief.</p>
+          <p style={{ margin: 0 }}>Claude reprend la stratégie de {m.month} depuis zéro : nouvelle veille, nouveau rythme, nouvelles propositions sur les réseaux du brief, en suivant ton brief.</p>
           <p style={{ margin: 0 }}><b>Toutes les propositions actuelles seront supprimées</b>, y compris celles retenues ou ajoutées à la main. Seuls les contenus déjà envoyés en production sont gardés.</p>
           <div className="acts">
             <button type="button" className="dark" disabled={busy} onClick={async () => { setRedo(false); await run('refaire', brief); }}>Tout refaire</button>
@@ -252,10 +252,9 @@ function BriefPanel({ brief, list, status, busy, settings, onSave, onLaunch, onR
   const [recos, setRecos] = useState(brief.recos);
   const [avoid, setAvoid] = useState(brief.avoid);
   const [rhythm, setRhythm] = useState<Rhythm>(brief.rhythm);
-  const [networks, setNetworks] = useState<Network[]>(brief.networks?.length ? brief.networks : ALL_NETWORKS);
+  const [networks, setNetworks] = useState<Network[]>(brief.networks?.length ? brief.networks : settings?.networks?.length ? settings.networks : DEFAULT_NETWORKS);
   const draft = (): Brief => ({ ...brief, recos: recos.trim(), avoid: avoid.trim(), rhythm, networks });
-  const vol = settings?.volumes ?? DEFAULT_VOLUMES;
-  const ig = vol.instagram[rhythm];
+  const vol = { ...DEFAULT_VOLUMES, ...(settings?.volumes ?? {}) };
   const hasList = list.length > 0;
   const canUpdate = hasList && (status === 'proposition' || status === 'converti');
   const locked = status === 'en_preparation';
@@ -296,7 +295,9 @@ function BriefPanel({ brief, list, status, busy, settings, onSave, onLaunch, onR
                   <input type="checkbox" checked={networks.includes(n.id)} onChange={(e) => setNetworks((s) => (e.target.checked ? [...s, n.id] : s.filter((x) => x !== n.id)))} />
                   {n.label}
                   <span className="note" style={{ marginLeft: 'auto' }}>
-                    {n.id === 'instagram' ? `${ig.post + ig.carrousel + ig.story + ig.reel} (${ig.post} posts, ${ig.carrousel} carr., ${ig.story} stories, ${ig.reel} reels)` : vol[n.id][rhythm]}
+                    {n.id === 'instagram' || n.id === 'facebook'
+                      ? (() => { const k = vol[n.id][rhythm]; return `${k.post + k.carrousel + k.story + k.reel} (${k.post} posts, ${k.carrousel} carr., ${k.story} stories, ${k.reel} reels)`; })()
+                      : vol[n.id][rhythm]}
                   </span>
                 </label>
               ))}
@@ -322,7 +323,7 @@ function TopicDialog({ topic, month, onClose, onSave }: { topic: Topic | null; m
   const [t, setT] = useState<Topic>(topic ?? { id: 't' + Date.now().toString(36), title: '', priority: 'incontournable', network: 'tous', kind: 'libre', details: '' });
   const mm = String(month.monthIndex + 1).padStart(2, '0');
   const last = new Date(month.year, month.monthIndex + 1, 0).getDate();
-  const kinds: Kind[] = t.network === 'tiktok' ? ['video'] : t.network === 'pinterest' ? ['pin'] : t.network === 'instagram' ? IG_KINDS : [];
+  const kinds: Kind[] = t.network && t.network !== 'tous' ? NET_KINDS[t.network] : [];
   return (
     <Dialog title={topic ? 'Modifier le sujet' : <>Nouveau sujet</>} narrow onClose={onClose}>
       <div className="form">

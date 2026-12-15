@@ -11,8 +11,8 @@ import { addRetainedToBatch } from './production';
 type Json = Record<string, unknown>;
 type Ctx = { db: SupabaseClient; userId: string };
 
-const NETS = ['instagram', 'tiktok', 'pinterest'];
-const NET_LABEL: Record<string, string> = { instagram: 'Instagram', tiktok: 'TikTok', pinterest: 'Pinterest' };
+const NETS = ['instagram', 'facebook', 'tiktok', 'pinterest'];
+const NET_LABEL: Record<string, string> = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', pinterest: 'Pinterest' };
 const PLAN_ID = { type: 'string', description: 'Identifiant du mois : p + année + mois sur 2 chiffres (ex. p202702 pour février 2027).' };
 const cut = (s: unknown, n: number) => { const t = String(s ?? ''); return t.length > n ? t.slice(0, n) + '…' : t; };
 const monthLabel = (id: string) => monthFromId(id)?.month ?? id;
@@ -114,8 +114,8 @@ export const TOOLS = [
       properties: {
         plan_id: PLAN_ID,
         network: { type: 'string', enum: NETS },
-        type: { type: 'string', enum: ['post', 'story', 'reel', 'video', 'pin'], description: 'Instagram : post, story, reel ; TikTok : video ; Pinterest : pin.' },
-        format: { type: 'string', enum: ['seul', 'carrousel'], description: 'carrousel seulement pour un post ou une story Instagram.' },
+        type: { type: 'string', enum: ['post', 'story', 'reel', 'video', 'pin'], description: 'Instagram et Facebook : post, story, reel ; TikTok : video ; Pinterest : pin.' },
+        format: { type: 'string', enum: ['seul', 'carrousel'], description: 'carrousel seulement pour un post ou une story Instagram ou Facebook.' },
         date: { type: 'string', description: 'AAAA-MM-JJ' },
         time: { type: 'string', description: 'HH:MM' },
         hook: { type: 'string' }, caption: { type: 'string' }, notes: { type: 'string' },
@@ -309,8 +309,8 @@ export async function runTool(ctx: Ctx, name: string, input: Json): Promise<unkn
       let plan = must(await db.from('plans').select('id,status,brief').eq('id', id).maybeSingle()) as Pick<Plan, 'id' | 'status' | 'brief'> | null;
       if (plan?.status === 'en_preparation') throw new Error('Claude prépare déjà ce mois : attends la fin avant de changer le brief.');
       if (!plan) {
-        const s = must(await db.from('settings').select('default_rhythm').eq('id', 1).maybeSingle()) as { default_rhythm?: string } | null;
-        const brief = { topics: [], recos: '', avoid: '', rhythm: s?.default_rhythm ?? 'standard', networks: [...NETS] };
+        const s = must(await db.from('settings').select('*').eq('id', 1).maybeSingle()) as { default_rhythm?: string; networks?: string[] } | null;
+        const brief = { topics: [], recos: '', avoid: '', rhythm: s?.default_rhythm ?? 'standard', networks: s?.networks?.length ? s.networks : ['instagram', 'tiktok', 'pinterest'] };
         must(await db.from('plans').insert({ id, year: m.year, month_index: m.monthIndex, month: m.month, name: `Stratégie ${m.month}`, status: 'brouillon', brief }));
         plan = { id, status: 'brouillon', brief: brief as Brief };
       }
@@ -357,7 +357,7 @@ export async function runTool(ctx: Ctx, name: string, input: Json): Promise<unkn
       const m = monthFromId(id);
       if (!m) throw new Error('Mois invalide.');
       const network = String(input.network), type = String(input.type);
-      const okType = { instagram: ['post', 'story', 'reel'], tiktok: ['video'], pinterest: ['pin'] }[network];
+      const okType = ({ instagram: ['post', 'story', 'reel'], facebook: ['post', 'story', 'reel'], tiktok: ['video'], pinterest: ['pin'] } as Record<string, string[]>)[network];
       if (!okType?.includes(type)) throw new Error(`Format ${type} impossible sur ${network}.`);
       if (!must(await db.from('plans').select('id').eq('id', id).maybeSingle())) {
         must(await db.from('plans').insert({ id, year: m.year, month_index: m.monthIndex, month: m.month, name: `Stratégie ${m.month}`, status: 'brouillon' }));
@@ -365,7 +365,7 @@ export async function runTool(ctx: Ctx, name: string, input: Json): Promise<unkn
       const { count } = await db.from('proposals').select('id', { count: 'exact', head: true }).eq('plan_id', id);
       const row = {
         id: `${id}-m${Date.now().toString(36)}`, plan_id: id, idx: (count ?? 0) + 1, network, type,
-        format: input.format === 'carrousel' && network === 'instagram' && (type === 'post' || type === 'story') ? 'carrousel' : 'seul',
+        format: input.format === 'carrousel' && (network === 'instagram' || network === 'facebook') && (type === 'post' || type === 'story') ? 'carrousel' : 'seul',
         date: String(input.date), time: typeof input.time === 'string' ? input.time : '18:30',
         hook: String(input.hook ?? ''), caption: typeof input.caption === 'string' ? input.caption : null, notes: typeof input.notes === 'string' ? input.notes : null,
         status: 'retenue', origin: 'manuel',
@@ -380,11 +380,11 @@ export async function runTool(ctx: Ctx, name: string, input: Json): Promise<unkn
       const existing = (must(await db.from('plans').select('id,status').in('id', ids)) ?? []) as { id: string; status: string }[];
       const busy = existing.filter((p) => p.status === 'en_preparation').map((p) => monthLabel(p.id));
       if (busy.length) throw new Error(`Déjà en préparation : ${busy.join(', ')}.`);
-      const s = must(await db.from('settings').select('default_rhythm').eq('id', 1).maybeSingle()) as { default_rhythm?: string } | null;
+      const s = must(await db.from('settings').select('*').eq('id', 1).maybeSingle()) as { default_rhythm?: string; networks?: string[] } | null;
       for (const id of ids.filter((x) => !existing.some((p) => p.id === x))) {
         const m = monthFromId(id)!;
         must(await db.from('plans').insert({ id, year: m.year, month_index: m.monthIndex, month: m.month, name: `Stratégie ${m.month}`, status: 'brouillon',
-          brief: { topics: [], recos: '', avoid: '', rhythm: s?.default_rhythm ?? 'standard', networks: [...NETS] } }));
+          brief: { topics: [], recos: '', avoid: '', rhythm: s?.default_rhythm ?? 'standard', networks: s?.networks?.length ? s.networks : ['instagram', 'tiktok', 'pinterest'] } }));
       }
       const r = await launchRoutine(db, ctx.userId, 'strategie', mode, ids);
       if (!r.ok) throw new Error(r.message || r.error);
@@ -427,7 +427,7 @@ export function systemPrompt(path: string, email: string) {
   const batch = /^\/batchs\/([^/]+)/.exec(path)?.[1];
   return `Tu es l’assistant de Luma Studio, le back-office qui prépare et produit les réseaux sociaux de Luma (plateforme française de bien-être et de confiance en soi pour les femmes ; coach IA Elia ; communauté « les Lumies »).
 
-Le studio fonctionne ainsi : chaque mois a une **stratégie** (brief écrit par l’équipe : sujets imposés, recommandations, à éviter, rythme léger/standard/intense, réseaux), que Claude transforme en **propositions** datées sur trois calendriers (Instagram : posts, carrousels, stories, reels ; TikTok : vidéos ; Pinterest : épingles). L’équipe retient ou écarte les propositions, puis « Lancer la production » crée un **batch** : Claude génère les visuels dans Figma (statuts des contenus : en attente, en cours, prêt, à reprendre, erreur). La stratégie du mois suivant se lance automatiquement le jour réglé (15 par défaut). Des alertes Slack signalent les fins de stratégie et de design. La page Publication planifie les contenus prêts sur Buffer ; le tableau de bord (page d’accueil) montre les statistiques Buffer et la liste des actions en attente.
+Le studio fonctionne ainsi : chaque mois a une **stratégie** (brief écrit par l’équipe : sujets imposés, recommandations, à éviter, rythme léger/standard/intense, réseaux), que Claude transforme en **propositions** datées sur un calendrier par réseau (Instagram : posts, carrousels, stories, reels ; Facebook : mêmes formats qu’Instagram, activable dans Réglages ; TikTok : vidéos ; Pinterest : épingles). L’équipe retient ou écarte les propositions, puis « Lancer la production » crée un **batch** : Claude génère les visuels dans Figma (statuts des contenus : en attente, en cours, prêt, à reprendre, erreur). La stratégie du mois suivant se lance automatiquement le jour réglé (15 par défaut). Des alertes Slack signalent les fins de stratégie et de design. La page Publication planifie les contenus prêts sur Buffer ; le tableau de bord (page d’accueil) montre les statistiques Buffer et la liste des actions en attente.
 
 Aujourd’hui : ${today}. Mois suivant : ${MOIS[next.getMonth()]} ${next.getFullYear()} (identifiant p${next.getFullYear()}${String(next.getMonth() + 1).padStart(2, '0')}).
 Utilisateur : ${email}. Page ouverte : ${path}${where ? ` (stratégie de ${monthLabel(where)}, id ${where})` : ''}${batch ? ` (batch ${batch})` : ''}. « Ce mois-ci », « ce batch » renvoient à cette page quand c’est cohérent.
