@@ -62,13 +62,13 @@ export default function MonthPage() {
     const { error } = await supabase().from('proposals').update({ status }).eq('id', x.id);
     if (error) toast('Enregistrement impossible : ' + error.message);
   }
-  async function bulk(status: 'retenue' | 'proposee') {
-    const ids = list.filter((x) => !x.item_id && x.status !== status && (status === 'proposee' || x.status !== 'ecartee') && x.network === net).map((x) => x.id);
+  async function bulk(status: 'retenue' | 'proposee', allNetworks = false) {
+    const ids = list.filter((x) => !x.item_id && x.status !== status && (status === 'proposee' || x.status !== 'ecartee') && (allNetworks || x.network === net)).map((x) => x.id);
     if (!ids.length) return;
     const { error } = await supabase().from('proposals').update({ status }).in('id', ids);
     if (error) toast('Enregistrement impossible : ' + error.message);
   }
-  async function toBatch() {
+  async function toBatch(launchNow = false) {
     if (!p || !toAdd.length) return;
     setBusy(true);
     const sb = supabase();
@@ -99,8 +99,13 @@ export default function MonthPage() {
       for (let k = 0; k < rows.length; k++) await sb.from('proposals').update({ item_id: rows[k].id, batch_id: batchId }).eq('id', toAdd[k].id);
       await sb.from('batches').update({ item_count: base + rows.length }).eq('id', batchId);
       if (p.status !== 'converti' || p.batch_id !== batchId) await sb.from('plans').update({ status: 'converti', batch_id: batchId }).eq('id', p.id);
-      toast(base ? `${rows.length} contenu(s) ajouté(s) au batch.` : 'Batch de production créé.');
-      router.push(`/batchs/${batchId}`);
+      if (launchNow) {
+        // Si le lancement échoue, on reste ici pour afficher la demande à copier (le batch est déjà créé).
+        if (await launch({ kind: 'batch', mode: 'batch', targets: [batchId] })) router.push(`/batchs/${batchId}`);
+      } else {
+        toast(base ? `${rows.length} contenu(s) ajouté(s) au batch.` : 'Batch de production créé. Lance la génération depuis sa page.');
+        router.push(`/batchs/${batchId}`);
+      }
     } catch (e) {
       toast('Création impossible : ' + (e instanceof Error ? e.message : String((e as { message?: string })?.message ?? '')));
     }
@@ -178,7 +183,7 @@ export default function MonthPage() {
                 {NET_KINDS[net].length > 1 && <Seg label="Type" value={kf} onChange={setKf} options={[['tous', 'Tous'], ...NET_KINDS[net].map((k) => [k, KIND[k].label] as [Kind, string])]} />}
                 <Seg label="Affichage" value={view} onChange={setView} options={[['calendrier', 'Calendrier'], ['liste', 'Liste']]} />
                 <button type="button" className="sm" onClick={() => setEditProp({ new: true, date: `${m.year}-${String(m.monthIndex + 1).padStart(2, '0')}-01` })}>+ Ajouter</button>
-                {!locked && <><button type="button" className="sm" onClick={() => bulk('retenue')}>Tout retenir</button><button type="button" className="sm" onClick={() => bulk('proposee')}>Réinitialiser</button></>}
+                {!locked && <><button type="button" className="sm" onClick={() => bulk('retenue')}>Tout retenir ({NET[net].label})</button><button type="button" className="sm" onClick={() => bulk('proposee')}>Réinitialiser</button></>}
               </div>
             )}
             {view === 'calendrier' && <Calendar year={m.year} monthIndex={m.monthIndex} list={netList} plan={p} net={net} onOpen={setEditProp} onAdd={(d) => setEditProp({ new: true, date: d })} />}
@@ -189,11 +194,22 @@ export default function MonthPage() {
 
         {list.length > 0 && (
           <div className="selbar">
-            <span><b>{retained.length}</b> retenu(s) sur {list.length}{p?.batch_id ? ` · ${retained.length - toAdd.length} déjà en production` : ''}</span>
+            <span style={{ display: 'grid', gap: 2 }}>
+              <span><b>{toAdd.length}</b> contenu(s) à produire{p?.batch_id ? ` · ${retained.length - toAdd.length} déjà en production` : ''}</span>
+              <span style={{ fontSize: 12, opacity: 0.75 }}>
+                {toAdd.length
+                  ? NETWORKS.map((n) => `${n.label} ${toAdd.filter((x) => x.network === n.id).length}`).join(' · ')
+                  : 'Retiens les contenus à produire : case à cocher en vue Liste, bouton « Retenir » dans un contenu, ou « Tout retenir ».'}
+              </span>
+            </span>
             <span className="sp" />
+            {!locked && list.some((x) => x.status === 'proposee' && !x.item_id) && <button type="button" className="sm" disabled={busy} onClick={() => bulk('retenue', true)}>Tout retenir (3 réseaux)</button>}
             {p?.batch_id && <Link className="btn sm" href={`/batchs/${p.batch_id}`}>Ouvrir le batch</Link>}
-            <button type="button" className="pri" disabled={!toAdd.length || busy || locked} onClick={toBatch}>
-              {p?.batch_id ? `Ajouter au batch (${toAdd.length})` : `Créer le batch de production (${toAdd.length})`}
+            <button type="button" className="sm" disabled={!toAdd.length || busy || locked} onClick={() => toBatch(false)}>
+              {p?.batch_id ? 'Ajouter au batch sans lancer' : 'Créer le batch sans lancer'}
+            </button>
+            <button type="button" className="pri" disabled={!toAdd.length || busy || locked} onClick={() => toBatch(true)}>
+              {busy ? 'Création…' : `Lancer la production (${toAdd.length})`}
             </button>
           </div>
         )}
