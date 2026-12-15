@@ -1,9 +1,11 @@
 'use client';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { Bar, Kpi, NetTag, Seg, Status, TypeTag, useToast } from '@/components/ui';
+import { Bar, ConfirmButton, Kpi, NetTag, Seg, Status, TypeTag, useToast } from '@/components/ui';
 import { useLaunch } from '@/components/Launch';
+import { DeleteBatchDialog } from '@/components/DeleteBatch';
+import { resetBatch } from '@/lib/batches';
 import { ItemDetail, VideoStudio } from '@/components/ItemDialogs';
 import { Layers, Preview, batchZip, isAnimated, itemImages, itemPaths } from '@/components/media';
 import { useLive, useSignedUrls } from '@/lib/hooks';
@@ -30,6 +32,8 @@ export default function BatchPage() {
   const [detail, setDetail] = useState<string | null>(null);
   const [studio, setStudio] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [del, setDel] = useState(false);
+  const router = useRouter();
 
   if (!b) return <main className="content"><p className="empty">Chargement du batch…</p></main>;
   const c: Record<string, number> = {};
@@ -69,6 +73,8 @@ export default function BatchPage() {
       <Bar crumb={<><Link href="/batchs">Batchs</Link>{b.plan_id && <> · <Link href={`/strategie/${b.plan_id}`}>depuis la stratégie</Link></>}</>} title={<>{b.name} <Status s={b.status} /></>}>
         {figmaPage && <a className="btn" href={figmaPage} target="_blank" rel="noopener noreferrer">Figma ↗</a>}
         <button type="button" disabled={!items.some((i) => i.status === 'pret')} onClick={() => batchZip(b.name, items, (m) => toast(m, 60000)).then(() => toast('ZIP prêt.'))}>ZIP des images</button>
+        <ConfirmButton className="" label="Tout regénérer ?" onConfirm={() => resetBatch(b.id).then(() => toast('Tous les contenus sont à regénérer. Lance la génération.'), (e) => toast('Impossible : ' + e.message))}>Tout regénérer</ConfirmButton>
+        <button type="button" className="danger" onClick={() => setDel(true)}>Supprimer</button>
         <button type="button" className="dark" disabled={!pending || busy} onClick={generate}>{running && !pending ? 'Génération en cours…' : 'Lancer la génération'}</button>
       </Bar>
       <main className="content">
@@ -130,6 +136,7 @@ export default function BatchPage() {
       {open && <ItemDetail item={open} url={url} onClose={() => setDetail(null)} onStudio={() => { setDetail(null); setStudio(open.id); }} />}
       {openStudio && <VideoStudio item={openStudio} url={url} onClose={() => setStudio(null)} />}
       {dialog}
+      {del && <DeleteBatchDialog batch={b} noSummary onClose={() => setDel(false)} onDone={() => router.push(b.plan_id ? `/strategie/${b.plan_id}` : '/batchs')} />}
     </>
   );
 }

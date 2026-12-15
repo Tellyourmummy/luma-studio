@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Bar, Kpi, Status } from '@/components/ui';
 import { downloadTemplate, useImport } from '@/components/ImportBatch';
+import { DeleteBatchDialog } from '@/components/DeleteBatch';
 import { useLive } from '@/lib/hooks';
 import type { Batch } from '@/lib/types';
 
@@ -11,6 +12,7 @@ export default function Batches() {
   const { rows: batches } = useLive<Batch>('batches', { order: 'created_at', ascending: false });
   const { pick, read, dialog } = useImport();
   const [over, setOver] = useState(false);
+  const [del, setDel] = useState<Batch | null>(null);
   return (
     <>
       <Bar crumb="Produire" title="Batchs">
@@ -25,11 +27,12 @@ export default function Batches() {
         </div>
         {batches.length > 0 && (
           <section className="panel"><div className="scroll"><table>
-            <thead><tr><th>Batch</th><th>Mois</th><th>Source</th><th>Contenus</th><th>Créé le</th><th>Statut</th></tr></thead>
+            <thead><tr><th>Batch</th><th>Mois</th><th>Source</th><th>Contenus</th><th>Créé le</th><th>Statut</th><th style={{ width: 60 }}><span className="hide">Actions</span></th></tr></thead>
             <tbody>{batches.map((b) => (
               <tr key={b.id} className="click" onClick={() => router.push(`/batchs/${b.id}`)}>
                 <td style={{ fontWeight: 500 }}>{b.name}</td><td>{b.month}</td><td className="note">{b.source}</td><td>{b.item_count}</td>
                 <td className="note">{new Date(b.created_at).toLocaleDateString('fr-FR')}</td><td><Status s={b.status} /></td>
+                <td onClick={(e) => e.stopPropagation()}><button type="button" className="sm ghost danger" aria-label={`Supprimer le batch ${b.name}`} title="Supprimer le batch" onClick={() => setDel(b)}>Supprimer</button></td>
               </tr>
             ))}</tbody>
           </table></div></section>
@@ -42,6 +45,7 @@ export default function Batches() {
         </div>
       </main>
       {dialog}
+      {del && <DeleteBatchDialog batch={del} onClose={() => setDel(null)} />}
     </>
   );
 }
