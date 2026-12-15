@@ -1,8 +1,8 @@
 'use client';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useState } from 'react';
 import { Bar, Kpi, Status } from '@/components/ui';
-import { downloadTemplate, useImport } from '@/components/ImportBatch';
 import { DeleteBatchDialog } from '@/components/DeleteBatch';
 import { useLive } from '@/lib/hooks';
 import type { Batch } from '@/lib/types';
@@ -10,14 +10,11 @@ import type { Batch } from '@/lib/types';
 export default function Batches() {
   const router = useRouter();
   const { rows: batches } = useLive<Batch>('batches', { order: 'created_at', ascending: false });
-  const { pick, read, dialog } = useImport();
-  const [over, setOver] = useState(false);
   const [del, setDel] = useState<Batch | null>(null);
   return (
     <>
       <Bar crumb="Produire" title="Batchs">
-        <button type="button" onClick={downloadTemplate}>Modèle Excel</button>
-        <button type="button" className="pri" onClick={pick}>Importer un batch</button>
+        <Link className="btn pri" href="/strategie">Partir d’une stratégie</Link>
       </Bar>
       <main className="content">
         <div className="kpis">
@@ -37,14 +34,14 @@ export default function Batches() {
             ))}</tbody>
           </table></div></section>
         )}
-        <div className={`drop ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-          onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) read(f); }}>
-          <b>Glisse un fichier Excel ou CSV ici</b><span className="note">ou</span>
-          <button className="pri" type="button" onClick={pick}>Choisir un fichier</button>
-          <span className="note">Colonnes : Réseau · Type · Format · Légende · Mois · Date · Heure · Consignes. Tu peux aussi partir d’une stratégie.</span>
-        </div>
+        {batches.length === 0 && (
+          <div className="drop">
+            <b>Aucun batch pour l’instant</b>
+            <span className="note">Les batchs naissent d’une stratégie : retiens des propositions dans un mois, puis « Lancer la production ».</span>
+            <Link className="btn pri" href="/strategie">Ouvrir la stratégie</Link>
+          </div>
+        )}
       </main>
-      {dialog}
       {del && <DeleteBatchDialog batch={del} onClose={() => setDel(null)} />}
     </>
   );

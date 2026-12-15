@@ -45,7 +45,7 @@ export function DeleteBatchDialog({ batch, onClose, onDone, noSummary }: { batch
         <li>Les créas restent dans Figma : supprime-les là-bas si tu n’en veux plus.</li>
         {batch.plan_id
           ? <li>Les propositions retenues de la stratégie restent retenues et pourront repartir dans un <b>nouveau batch de production</b>.</li>
-          : <li>Ce batch vient d’un import Excel : pour le relancer, réimporte le fichier.</li>}
+          : <li>Ce batch n’est rattaché à aucune stratégie : il ne pourra pas être relancé tel quel.</li>}
       </ul>
       {running && <div className="errbox">Claude est en train de générer ce batch. Attends la fin du lancement avant de le supprimer, sinon il continuera d’écrire dans Figma.</div>}
       <label>Pour confirmer, tape <b>supprimer</b><input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" /></label>
