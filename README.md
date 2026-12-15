@@ -39,6 +39,36 @@ Dans Supabase : **Authentication → Users → Add user → Create new user**, a
 ### 4. Reprise des données de l'ancien studio
 Dans l'ancien Luma Studio (artefact claude.ai) : **Exporter pour la migration** (bas du menu) → ZIP. Dans la nouvelle app : **Réglages → Reprendre les données de l'ancien studio** → dépose le ZIP.
 
+## Brancher le moteur Claude (lot 2)
+
+Claude travaille dans une **routine Claude Code** : à chaque lancement depuis l'app, il clone ce dépôt, lit la skill `.claude/skills/luma-social-creator`, écrit dans Supabase avec `scripts/studio.mjs` et crée les visuels dans Figma.
+
+### 1. GitHub dans Claude Code
+Sur [claude.ai/code](https://claude.ai/code), connecte GitHub et autorise le dépôt `luma-studio` (la routine en a besoin pour cloner le code).
+
+### 2. Clé secrète Supabase
+Supabase → **Project Settings → API Keys** → onglet des clés publishable/secret → **Create new secret key** (nom : `claude-routine`). Copie la valeur `sb_secret_…`.
+
+### 3. Environnement cloud « Luma Studio »
+Sur claude.ai/code, ouvre le sélecteur d'environnement → **Add environment** (ou modifie le tien) :
+- **Network access** : Limited, « Allow package managers » coché, **Allowed domains** : `figma.com`, `*.figma.com`.
+- **Environment variables** : `STUDIO_SUPABASE_URL=https://xxxx.supabase.co` (l'URL de ton projet).
+- **Setup script** : `pip install --break-system-packages numpy pillow`
+- **Network secrets → Add secret** : site `xxxx.supabase.co` ; en-tête **`apikey`**, **sans préfixe** (supprime « Bearer ») ; valeur = la clé `sb_secret_…`. La clé n'est jamais visible par Claude : le proxy l'ajoute aux requêtes vers Supabase.
+
+### 4. Routine « Luma Studio — Production »
+[claude.ai/code/routines](https://claude.ai/code/routines) → **New** :
+- Dépôt : `luma-studio` ; environnement : **Luma Studio** ;
+- Instructions : le texte de `ROUTINE.md` ;
+- **Connecteurs** : garde **Figma** (et retire les autres) ;
+- **Trigger : API** → enregistre, copie la **Fire URL**, clique **Generate token** et copie le jeton (affiché une seule fois).
+
+### 5. Vercel
+Ajoute `ROUTINE_PROD_URL` (la Fire URL) et `ROUTINE_PROD_TOKEN` (le jeton), puis **Redeploy**. Les boutons « Lancer » de l'app déclenchent alors la routine ; le lancement automatique du 15 aussi.
+
+### 6. Premier test
+Ouvre un mois dans **Stratégie**, écris un brief court et clique **Lancer la proposition**. Le suivi du lancement est sur claude.ai/code/routines (chaque lancement = une session).
+
 ## Ce que fait l'app (lot 1)
 - **Stratégie** : vue d'ensemble sur 12 mois, sélection de plusieurs mois et lancement. Par mois : brief (sujets imposés par réseau et date, recommandations, à éviter, rythme, réseaux), trois calendriers (Instagram, TikTok, Pinterest), liste, tendances, ajouts à la main, mise à jour ou relance complète (« Tout refaire »), puis création du batch de production.
 - **Batchs** : import Excel/CSV (colonnes Réseau, Type, Format, Légende, Mois, Date, Heure, Consignes), grille ou liste, filtres par réseau, aperçus animés, ZIP des images par réseau, studio vidéo MP4, demandes de modification.
@@ -48,6 +78,5 @@ Dans l'ancien Luma Studio (artefact claude.ai) : **Exporter pour la migration** 
 Formats : Instagram post et carrousel 1080×1350, story et reel 1080×1920 ; TikTok vidéo 1080×1920 ; Pinterest épingle 1000×1500.
 
 ## Prochains lots
-- **Lot 2, moteur** : routine Claude Code « Production » (stratégie, mise à jour, relance complète, batchs), skill luma-social-creator versionnée dans ce dépôt, formats TikTok et Pinterest dans Figma, lancement automatique du 15.
 - **Lot 3, recommandations et versions** : formulaire de demande d'évolution, routine « Évolutions » qui code la demande sur une branche, version de test Vercel à valider, historique et retour arrière.
 - **Lot 4, Slack** : message à la fin d'une stratégie et à la fin d'un design.
