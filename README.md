@@ -11,15 +11,9 @@ Back-office des réseaux sociaux de Luma : stratégie mensuelle (Instagram, TikT
 ### 1. Supabase
 1. Crée un projet sur supabase.com (région Europe).
 2. **SQL Editor** → nouvelle requête → colle tout le fichier `supabase/migrations/0001_init.sql` → **Run**. On peut le relancer sans risque.
-3. **Authentication → Sign In / Providers** : désactive « Allow new users to sign up » (comptes sur invitation uniquement). Laisse le fournisseur Email activé.
-4. **Authentication → URL Configuration** :
-   - Site URL : l'adresse Vercel (ex. `https://luma-studio.vercel.app`), à remplir après l'étape 2 ;
-   - Redirect URLs : ajoute `https://luma-studio.vercel.app/**`.
-5. **Authentication → Emails → Templates** (pour que les liens fonctionnent avec l'app) :
-   - *Invite user*, remplace le lien par :
-     `<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite">Rejoindre Luma Studio</a>`
-   - *Magic link*, remplace le lien par :
-     `<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Se connecter à Luma Studio</a>`
+3. Relance aussi `supabase/migrations/0002_comptes_mot_de_passe.sql` (même méthode).
+4. **Authentication → Sign In / Providers** : laisse le fournisseur Email activé et désactive « Allow new users to sign up » (personne ne peut créer de compte seul).
+5. Connexion par e-mail et mot de passe : aucun lien par e-mail n'est utilisé, il n'y a rien à changer dans les modèles d'e-mail.
 6. **Project Settings → API** : note l'URL du projet, la clé `anon` et la clé `service_role` (secrète).
 
 > L'envoi d'e-mails par défaut de Supabase est très limité (quelques e-mails par heure). Pour une équipe, branche un SMTP (Brevo, Resend…) dans **Authentication → Emails → SMTP Settings**.
@@ -37,10 +31,10 @@ Back-office des réseaux sociaux de Luma : stratégie mensuelle (Instagram, TikT
 | `CRON_SECRET` | une longue chaîne aléatoire |
 | `ROUTINE_PROD_URL`, `ROUTINE_PROD_TOKEN` | vides pour l'instant (lot 2) |
 
-3. **Deploy**. Reviens ensuite dans Supabase, étape 1.4, pour la Site URL.
+3. **Deploy**. Après chaque ajout ou modification de variable : **Deployments → ⋯ → Redeploy**.
 
 ### 3. Premier compte
-Comme l'inscription est fermée, invite-toi depuis Supabase : **Authentication → Users → Invite user**. Ensuite, chaque membre invite les autres depuis la page **Équipe** de l'app.
+Dans Supabase : **Authentication → Users → Add user → Create new user**, avec ton e-mail, un mot de passe et « Auto Confirm User » coché. Ensuite, chaque membre crée les comptes des autres depuis la page **Équipe** (mot de passe provisoire à transmettre, modifiable dans **Mon compte**). Mot de passe oublié : un autre membre clique sur « Nouveau mot de passe » dans **Équipe**.
 
 ### 4. Reprise des données de l'ancien studio
 Dans l'ancien Luma Studio (artefact claude.ai) : **Exporter pour la migration** (bas du menu) → ZIP. Dans la nouvelle app : **Réglages → Reprendre les données de l'ancien studio** → dépose le ZIP.
@@ -49,7 +43,7 @@ Dans l'ancien Luma Studio (artefact claude.ai) : **Exporter pour la migration** 
 - **Stratégie** : vue d'ensemble sur 12 mois, sélection de plusieurs mois et lancement. Par mois : brief (sujets imposés par réseau et date, recommandations, à éviter, rythme, réseaux), trois calendriers (Instagram, TikTok, Pinterest), liste, tendances, ajouts à la main, mise à jour ou relance complète (« Tout refaire »), puis création du batch de production.
 - **Batchs** : import Excel/CSV (colonnes Réseau, Type, Format, Légende, Mois, Date, Heure, Consignes), grille ou liste, filtres par réseau, aperçus animés, ZIP des images par réseau, studio vidéo MP4, demandes de modification.
 - **Réglages** : volumes mensuels par réseau et par rythme (et par type pour Instagram), stratégie automatique (le 15 par défaut, pour le mois suivant), clé Figma, reprise des données.
-- **Équipe** : membres et invitations (pas de rôles).
+- **Équipe** : création des comptes (e-mail et mot de passe provisoire), nouveau mot de passe, retrait d'accès ; pas de rôles. **Mon compte** : changer son mot de passe.
 
 Formats : Instagram post et carrousel 1080×1350, story et reel 1080×1920 ; TikTok vidéo 1080×1920 ; Pinterest épingle 1000×1500.
 

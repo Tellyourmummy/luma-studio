@@ -57,6 +57,7 @@ export default function Shell({ email, children }: { email: string; children: Re
           <div className="sec">Studio</div>
           <Link className="nl" href="/reglages" aria-current={here('/reglages') ? 'page' : undefined}>Réglages</Link>
           <Link className="nl" href="/equipe" aria-current={here('/equipe') ? 'page' : undefined}>Équipe</Link>
+          <Link className="nl" href="/compte" aria-current={here('/compte') ? 'page' : undefined}>Mon compte</Link>
           <div className="foot">
             <span style={{ opacity: 0.7, overflowWrap: 'anywhere' }}>{email}</span>
             <button type="button" className="sm" onClick={logout}>Se déconnecter</button>
