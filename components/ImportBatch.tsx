@@ -122,7 +122,7 @@ function ImportDialog({ rows, defName, onClose }: { rows: Row[]; defName: string
     router.push(`/batchs/${id}`);
   }
   return (
-    <Dialog title={<>Nouveau batch <em className="s">{rows.length} lignes</em></>} onClose={onClose}>
+    <Dialog title={<>Nouveau batch · {rows.length} lignes</>} onClose={onClose}>
       <div className="form">
         <label>Nom du batch<input value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label>Mois de publication (page Figma)<select value={month} onChange={(e) => setMonth(e.target.value)}>{months.map((m) => <option key={m}>{m}</option>)}</select></label>

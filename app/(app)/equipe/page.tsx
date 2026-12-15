@@ -81,7 +81,7 @@ export default function Equipe() {
         </section>
       </main>
       {shown && (
-        <Dialog title={<>Accès de <em className="s">{shown.who}</em></>} narrow onClose={() => setShown(null)}>
+        <Dialog title={<>Accès de {shown.who}</>} narrow onClose={() => setShown(null)}>
           <p style={{ margin: 0 }}>Transmets ces identifiants à la personne (de vive voix ou par message privé). Ce mot de passe ne sera plus affiché : elle pourra le changer dans « Mon compte ».</p>
           <div className="genbox"><code style={{ whiteSpace: 'pre-wrap' }}>{`E-mail : ${shown.email}\nMot de passe : ${shown.password}\nAdresse : ${typeof window !== 'undefined' ? window.location.origin : ''}`}</code></div>
           <div className="acts">

@@ -75,7 +75,7 @@ export default function BatchPage() {
         <button type="button" disabled={!items.some((i) => i.status === 'pret')} onClick={() => batchZip(b.name, items, (m) => toast(m, 60000)).then(() => toast('ZIP prêt.'))}>ZIP des images</button>
         <ConfirmButton className="" label="Tout regénérer ?" onConfirm={() => resetBatch(b.id).then(() => toast('Tous les contenus sont à regénérer. Lance la génération.'), (e) => toast('Impossible : ' + e.message))}>Tout regénérer</ConfirmButton>
         <button type="button" className="danger" onClick={() => setDel(true)}>Supprimer</button>
-        <button type="button" className="dark" disabled={!pending || busy} onClick={generate}>{running && !pending ? 'Génération en cours…' : 'Lancer la génération'}</button>
+        <button type="button" className="pri" disabled={!pending || busy} onClick={generate}>{running && !pending ? 'Génération en cours…' : 'Lancer la génération'}</button>
       </Bar>
       <main className="content">
         <div className="kpis">

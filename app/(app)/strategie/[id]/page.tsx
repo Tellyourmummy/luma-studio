@@ -230,7 +230,7 @@ export default function MonthPage() {
           }} />
       )}
       {redo && (
-        <Dialog title={<>Tout <em className="s">refaire</em> ?</>} narrow onClose={() => setRedo(false)}>
+        <Dialog title={<>Tout refaire ?</>} narrow onClose={() => setRedo(false)}>
           <p style={{ margin: 0 }}>Claude reprend la stratégie de {m.month} depuis zéro : nouvelle veille, nouveau rythme, nouvelles propositions sur les trois réseaux, en suivant ton brief.</p>
           <p style={{ margin: 0 }}><b>Toutes les propositions actuelles seront supprimées</b>, y compris celles retenues ou ajoutées à la main. Seuls les contenus déjà envoyés en production sont gardés.</p>
           <div className="acts">
@@ -324,7 +324,7 @@ function TopicDialog({ topic, month, onClose, onSave }: { topic: Topic | null; m
   const last = new Date(month.year, month.monthIndex + 1, 0).getDate();
   const kinds: Kind[] = t.network === 'tiktok' ? ['video'] : t.network === 'pinterest' ? ['pin'] : t.network === 'instagram' ? IG_KINDS : [];
   return (
-    <Dialog title={topic ? 'Modifier le sujet' : <>Nouveau <em className="s">sujet</em></>} narrow onClose={onClose}>
+    <Dialog title={topic ? 'Modifier le sujet' : <>Nouveau sujet</>} narrow onClose={onClose}>
       <div className="form">
         <label style={{ gridColumn: '1/-1' }}>Sujet<input value={t.title} onChange={(e) => setT({ ...t, title: e.target.value })} placeholder="Ex. : sortie du Journal d’Elia" /></label>
         <label>Priorité<select value={t.priority} onChange={(e) => setT({ ...t, priority: e.target.value as Topic['priority'] })}><option value="incontournable">Incontournable</option><option value="souhaite">Souhaité</option></select></label>
@@ -457,7 +457,7 @@ function ProposalDialog({ planId, plans, brief, net, proposal, defaultDate, coun
   }
 
   return (
-    <Dialog title={isNew ? <>Nouveau <em className="s">contenu</em></> : <span className="hook" style={{ fontSize: 26 }}><Ital text={proposal.hook} /></span>} narrow onClose={onClose} extra={proposal && <Status s={proposal.status} />}>
+    <Dialog title={isNew ? <>Nouveau contenu</> : <span className="hook" style={{ fontSize: 26 }}><Ital text={proposal.hook} /></span>} narrow onClose={onClose} extra={proposal && <Status s={proposal.status} />}>
       {isNew ? <p className="note" style={{ margin: 0 }}>Ajouté à la main : il est retenu d’office, et Claude ne le remplace pas lors d’une mise à jour.</p> : (
         <div className="acts"><NetTag n={proposal.network} /><TypeTag type={proposal.type} format={proposal.format} />{proposal.pillar && <span className="chip">{proposal.pillar}</span>}{proposal.objective && <span className="chip">Objectif : {proposal.objective}</span>}{proposal.trend && <span className="chip">Tendance : {proposal.trend}</span>}</div>
       )}

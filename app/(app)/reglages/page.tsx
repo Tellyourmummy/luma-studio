@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { Bar, Seg, useToast } from '@/components/ui';
+import { Bar, NetTag, Seg, useToast } from '@/components/ui';
 import Migration from '@/components/Migration';
 import { useLive } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
@@ -73,7 +73,7 @@ export default function Reglages() {
 
   const netCard = (n: Network, children: React.ReactNode, sub: number, unit: string) => (
     <article className="netcard" style={{ ['--nc' as string]: NET[n].color }}>
-      <header><span className="net" style={{ background: NET[n].color }}>{NET[n].label}</span><span className="note">{NET[n].hint}</span></header>
+      <header><NetTag n={n} /><span className="note">{NET[n].hint}</span></header>
       <div className="rows">{children}</div>
       <footer><b>{sub}</b> {unit} par mois<span className="note">≈ {perWeek(sub)} par semaine</span></footer>
     </article>

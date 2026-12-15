@@ -49,7 +49,7 @@ export function TypeTag({ type, format }: { type: string; format?: string | null
   return <span className="ty"><i style={{ background: KIND[k].color }} />{KIND[k].label}{k === 'story' ? ' ×3' : ''}</span>;
 }
 export function NetTag({ n }: { n: Network }) {
-  return <span className="net" style={{ background: NET[n].color }}>{NET[n].label}</span>;
+  return <span className="net" style={{ ['--nc' as string]: NET[n].color }}>{NET[n].label}</span>;
 }
 /** Texte avec *italique* (pour les accroches). */
 export function Ital({ text }: { text?: string | null }) {
