@@ -69,14 +69,22 @@ Ajoute `ROUTINE_PROD_URL` (la Fire URL) et `ROUTINE_PROD_TOKEN` (le jeton), puis
 ### 6. Premier test
 Ouvre un mois dans **Stratégie**, écris un brief court et clique **Lancer la proposition**. Le suivi du lancement est sur claude.ai/code/routines (chaque lancement = une session).
 
+## Alertes Slack (lot 4)
+1. Supabase → **SQL Editor** → colle `supabase/migrations/0003_alertes_slack.sql` → **Run** (active l'extension `pg_net` et crée les déclencheurs).
+2. Slack : api.slack.com/apps → **Create New App** → **From scratch** → **Incoming Webhooks** (activer) → **Add New Webhook to Workspace** → channel dédié → copier l'adresse `https://hooks.slack.com/services/…`.
+3. Studio → **Réglages → Alertes Slack** : colle l'adresse, **Enregistrer**, puis **Envoyer un test**.
+
+Les alertes partent de la base dès qu'un statut change (stratégie prête / mise à jour / en échec, lancement automatique du mois suivant, design terminé / partiel / en échec), avec un bouton vers la bonne page du studio. L'adresse du webhook reste côté serveur (table `slack_config`, illisible depuis le navigateur).
+
 ## Ce que fait l'app (lot 1)
 - **Stratégie** : vue d'ensemble sur 12 mois, sélection de plusieurs mois et lancement. Par mois : brief (sujets imposés par réseau et date, recommandations, à éviter, rythme, réseaux), trois calendriers (Instagram, TikTok, Pinterest), liste, tendances, ajouts à la main, mise à jour ou relance complète (« Tout refaire »), puis création du batch de production.
 - **Batchs** : créés depuis une stratégie (« Lancer la production »), grille ou liste, filtres par réseau, aperçus animés, ZIP des images par réseau, studio vidéo MP4, demandes de modification.
-- **Réglages** : volumes mensuels par réseau et par rythme (et par type pour Instagram), stratégie automatique (le 15 par défaut, pour le mois suivant), clé Figma, reprise des données.
+- **Réglages** : volumes mensuels par réseau et par rythme (et par type pour Instagram), stratégie automatique (le 15 par défaut, pour le mois suivant), alertes Slack, clé Figma, reprise des données.
 - **Équipe** : création des comptes (e-mail et mot de passe provisoire), nouveau mot de passe, retrait d'accès ; pas de rôles. **Mon compte** : changer son mot de passe.
 
 Formats : Instagram post et carrousel 1080×1350, story et reel 1080×1920 ; TikTok vidéo 1080×1920 ; Pinterest épingle 1000×1500.
 
 ## Prochains lots
 - **Lot 3, recommandations et versions** : formulaire de demande d'évolution, routine « Évolutions » qui code la demande sur une branche, version de test Vercel à valider, historique et retour arrière.
-- **Lot 4, Slack** : message à la fin d'une stratégie et à la fin d'un design.
+- **Buffer + dashboard** : publication via Buffer ; page d'accueil avec KPI (statistiques Buffer) et liste des actions en attente.
+- **Assistant IA** : panneau de chat accessible partout (clé API Anthropic côté serveur), synthèses, analyses et actions sur confirmation.
