@@ -1,6 +1,8 @@
 // ============================================================================
-// LUMA SOCIAL ENGINE v2 (Instagram, TikTok, Pinterest) — à coller EN TÊTE de chaque appel use_figma, suivi de :
+// LUMA SOCIAL ENGINE v3 (Instagram, Facebook, TikTok, Pinterest) — à coller EN TÊTE de chaque appel use_figma, suivi de :
 //   return await lumaBuild(SPEC);
+// v3 : modèles du labo décrits en données (SPEC.layouts, recettes « L001 »…), blocs panneau / forme / filet / pastille,
+//      contrôle de charte (lumaCheck) et empreinte de chaque slide (pour la variété et le rapport créatif).
 // Fichier Figma : LUMA - Réseaux Sociaux (fileKey tfrcIclPM872eW8MS7XWWp)
 // ============================================================================
 const LUMA = {
@@ -25,7 +27,19 @@ const LUMA = {
   vars: { sombre:'VariableID:7015:24', clair:'VariableID:7015:25' },
   overlayLight: 'S:ddd77b71d51f4916a640e5b91d7d1fd71f4c0f93,',
   monthAnchorPageId: '7002:2094',
+  // Palette de la charte (primitives « Luma Social ») : seules couleurs autorisées pour les formes et panneaux.
+  palette: { espresso:'#301501', voile:'#241A12', caramelClair:'#BB915B', caramel:'#A67029', miel:'#FBB355', orange:'#FF9D1E', abricot:'#FFCC8A', creme:'#FFF7EC', encre:'#565451', blanc:'#FFFFFF' },
+  // Marges minimales par format (texte), tailles de texte minimales.
+  margin: { post:72, story:84, pin:64 },
+  minText: 24,
+  layouts: {},
 };
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return { r:((n >> 16) & 255) / 255, g:((n >> 8) & 255) / 255, b:(n & 255) / 255 }; }
+function paletteFill(name, opacity) {
+  const hex = LUMA.palette[name];
+  if (!hex) throw new Error(`Couleur « ${name} » hors charte (palette : ${Object.keys(LUMA.palette).join(', ')})`);
+  return [{ type:'SOLID', color: hexRgb(hex), opacity: opacity ?? 1 }];
+}
 const MONTHS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
 
 async function lumaFonts() {
@@ -160,35 +174,105 @@ async function makeBlock(b, tone, ctx) {
       return r;
     }
     case 'spacer': { const f = figma.createFrame(); f.name = 'Espace'; f.fills = []; f.resize(1, b.h || 40); return f; }
+    // ---- v3 : vocabulaire du labo (toujours dans la palette)
+    case 'shape': {
+      // { type:'shape', w, h, color:'miel', radius?, opacity?, ellipse? } — aplat décoratif (derrière le texte si placé avant)
+      const r = b.ellipse ? figma.createEllipse() : figma.createRectangle();
+      r.name = b.name || 'Forme'; r.resize(b.w || 200, b.h || 200);
+      if (!b.ellipse) r.cornerRadius = b.radius ?? 0;
+      r.fills = paletteFill(b.color || 'miel', b.opacity); return r;
+    }
+    case 'line': { const r = figma.createRectangle(); r.name = 'Filet'; r.resize(b.w || 120, b.weight || 4); r.fills = paletteFill(b.color || 'miel', b.opacity); return r; }
+    case 'pill': {
+      // { type:'pill', text, color:'miel', tone?:'clair'|'sombre' } — étiquette arrondie (surtitre en capitales)
+      const f = figma.createAutoLayout('HORIZONTAL', { name:'Pastille' });
+      f.paddingLeft = f.paddingRight = b.padX ?? 28; f.paddingTop = f.paddingBottom = b.padY ?? 14; f.cornerRadius = 999;
+      f.fills = paletteFill(b.color || 'miel', b.opacity);
+      const t = await makeText(b.text, b.style || 'surtitre', b.textTone || (['creme', 'miel', 'abricot', 'blanc'].includes(b.color || 'miel') ? 'clair' : 'sombre'));
+      t.opacity = 1; f.appendChild(t); return f;
+    }
     default: throw new Error('Bloc inconnu : ' + b.type);
   }
 }
 
 // ---------------------------------------------------------------- éléments
 async function placeElement(slide, el, tone, W, H, placed, ctx) {
-  const f = figma.createAutoLayout('VERTICAL', { name: el.name || 'Bloc', itemSpacing: el.gap ?? 16 });
+  const f = figma.createAutoLayout(el.row ? 'HORIZONTAL' : 'VERTICAL', { name: el.name || 'Bloc', itemSpacing: el.gap ?? 16 });
   slide.appendChild(f); f.fills = []; f.clipsContent = false;
+  if (el.row) f.counterAxisAlignItems = 'CENTER';
+  if (el.panel) {
+    // { color, radius?, pad?, opacity? } : le bloc devient un panneau coloré de la palette
+    const p = el.panel; f.fills = paletteFill(p.color || 'creme', p.opacity);
+    f.cornerRadius = p.radius ?? 20; f.paddingLeft = f.paddingRight = p.padX ?? p.pad ?? 48; f.paddingTop = f.paddingBottom = p.padY ?? p.pad ?? 48;
+  }
+  if (el.tone) tone = el.tone;
   const align = el.align || 'LEFT';
   f.counterAxisAlignItems = align === 'CENTER' ? 'CENTER' : align === 'RIGHT' ? 'MAX' : 'MIN';
   if (el.w) { f.resize(el.w, 10); f.counterAxisSizingMode = 'FIXED'; f.primaryAxisSizingMode = 'AUTO'; }
   for (const b of el.blocks) {
-    const n = await makeBlock(b, tone, ctx);
+    let n = await makeBlock(b, tone, ctx);
+    if (b.type === 'bubble' && el.w) {
+      // conversation : bulle reçue à gauche, envoyée à droite
+      const row = figma.createAutoLayout('HORIZONTAL', { name:'Ligne bulle' }); row.fills = [];
+      f.appendChild(row); row.layoutSizingHorizontal = 'FILL';
+      row.primaryAxisAlignItems = b.kind === 'Reçue' ? 'MIN' : 'MAX';
+      row.appendChild(n); continue;
+    }
     f.appendChild(n);
     if (n.type === 'TEXT') {
       n.textAlignHorizontal = align === 'CENTER' ? 'CENTER' : align === 'RIGHT' ? 'RIGHT' : 'LEFT';
-      if (el.w) { n.layoutSizingHorizontal = 'FILL'; n.textAutoResize = 'HEIGHT'; }
+      if (el.w && !el.row) { n.layoutSizingHorizontal = 'FILL'; n.textAutoResize = 'HEIGHT'; }
     }
     if (b.type === 'tags' && el.w) { n.layoutWrap = 'WRAP'; n.layoutSizingHorizontal = 'FILL'; n.primaryAxisAlignItems = align === 'CENTER' ? 'CENTER' : 'MIN'; }
     if (b.type === 'footer' && el.w) n.layoutSizingHorizontal = 'FILL';
   }
+  if (el.panel && el.w) { f.counterAxisSizingMode = 'FIXED'; }
   const h = f.height, w = f.width;
   let x = el.x; if (x === undefined) x = align === 'CENTER' ? (W - w) / 2 : align === 'RIGHT' ? W - w - 72 : 72;
   let y = el.y ?? 0;
   if (el.after !== undefined) { const ref = placed[el.after]; y = ref.y + ref.height + (el.dy ?? 40); }
+  // « before » : posé juste au-dessus d'un élément déjà placé (ancre bas conseillée)
+  if (el.before !== undefined) { const ref = placed[el.before]; y = ref.y - (el.dy ?? 24); }
   const anchor = el.anchor || 'top';
   if (anchor === 'bottom') y -= h; else if (anchor === 'center') y -= h / 2;
   f.x = Math.round(x); f.y = Math.round(y);
+  if (el.decor) f.name = 'Décor';
   return f;
+}
+
+// ---------------------------------------------------------------- modèles en données (labo)
+// Un modèle = { code:'L001', name, format:'post'|'story'|'tiktok'|'pin', fond, overlayLight?, fields:{title:'…', …}, els:[…] }.
+// Dans els, « {{champ}} » est remplacé par le champ de la slide (« {{titleSize|L}} » = valeur par défaut) ;
+// un bloc ou un élément avec if:'champ' disparaît si le champ est vide ; { type:'each', of:'items', block:{…{{item}}…{{n}}} } répète un bloc.
+function bindLayout(els, s) {
+  const empty = (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
+  const look = (scope, name) => name.split('.').reduce((o, k) => (o == null ? undefined : o[k]), scope);
+  const get = (scope, k) => { const [name, def] = k.split('|').map(x => x.trim()); const v = look(scope, name); return empty(v) ? (def ?? '') : v; };
+  const sub = (v, scope) => {
+    if (typeof v === 'string') {
+      const whole = v.match(/^\{\{([^}]+)\}\}$/);
+      if (whole) return get(scope, whole[1]);
+      return v.replace(/\{\{([^}]+)\}\}/g, (_, k) => String(get(scope, k)));
+    }
+    if (Array.isArray(v)) {
+      const out = [];
+      for (const x of v) {
+        if (x && typeof x === 'object' && x.if && empty(look(scope, x.if))) continue;
+        if (x && typeof x === 'object' && x.type === 'each') {
+          (look(scope, x.of) || []).slice(0, x.max || 99).forEach((item, i) => {
+            const sc = { ...scope, item, n: String(i + 1).padStart(2, '0'), i };
+            if (x.blocks) out.push(...sub(x.blocks, sc)); else out.push(sub(x.block, sc));
+          });
+          continue;
+        }
+        out.push(sub(x, scope));
+      }
+      return out;
+    }
+    if (v && typeof v === 'object') { const o = {}; for (const [k, val] of Object.entries(v)) if (k !== 'if') o[k] = sub(val, scope); return o; }
+    return v;
+  };
+  return sub(els, s);
 }
 
 // ---------------------------------------------------------------- recettes
@@ -196,6 +280,12 @@ function recipe(s, fmt) {
   const R = s.recipe, ov = s.overline ? [{ type:'text', style:'surtitre', text:s.overline }] : [];
   const T = (txt, size) => ({ type:'title', text:txt, size });
   if (R === 'CUSTOM') return { fond: s.fond || 'Espresso', els: s.elements };
+  const L = s.layout || LUMA.layouts[R];
+  if (L) {
+    const lf = L.format === 'tiktok' ? 'story' : L.format;
+    if (lf !== fmt) throw new Error(`Modèle ${R} prévu pour le format ${L.format}, pas ${fmt}`);
+    return { fond: L.fond || 'Espresso', overlayLight: !!L.overlayLight, els: bindLayout(L.els, s) };
+  }
   if (fmt === 'post') switch (R) {
     case 'R01': return { fond:'Photo', els:[
       { x:72, w:936, y:1110, anchor:'bottom', align:'CENTER', gap:16, blocks:[...ov, T(s.title, s.titleSize || 'L')] },
@@ -299,6 +389,7 @@ async function monthPage(name) {
 // SPEC = { month:'Décembre 2026', post:{ name, format:'post'|'story'|'tiktok'|'pin', caption?, slides:[...] } }
 async function lumaBuild(SPEC) {
   await lumaFonts();
+  if (SPEC.layouts) LUMA.layouts = Object.fromEntries((Array.isArray(SPEC.layouts) ? SPEC.layouts : Object.values(SPEC.layouts)).map(l => [l.code, l]));
   const page = await monthPage(SPEC.month);
   await figma.setCurrentPageAsync(page);
   const P = SPEC.post;
@@ -343,7 +434,7 @@ async function lumaBuild(SPEC) {
       const bad = fr.children.filter(c => c.name !== 'Fond' && c.visible && (c.y + c.height > 1500 || c.x + c.width > 940 || c.y < 150));
       if (bad.length) ctx.warnings = [...(ctx.warnings || []), `${fr.name} : ${bad.length} bloc(s) hors zone sûre TikTok`];
     }
-    slides.push({ id: fr.id, name: fr.name });
+    slides.push({ id: fr.id, name: fr.name, fingerprint: fingerprint(fr, s, fond, r, W, H) });
   }
   // légende du post (texte de la publication) à droite des slides
   let right = PAD + P.slides.length * (W + GAP) - GAP;
@@ -360,7 +451,66 @@ async function lumaBuild(SPEC) {
   sec.resizeWithoutConstraints(right + PAD, PAD * 2 + H);
   // les photos des blocs "image" n'ont un id qu'après insertion
   const photos = ctx.photos.map(p => ({ slide: p.slide, targetId: p.targetId || (p.node && p.node.id), prompt: p.prompt, w: p.w, h: p.h }));
-  return { pageId: page.id, sectionId: sec.id, slides, photos, warnings: ctx.warnings || [] };
+  const check = SPEC.check === false ? [] : await lumaCheck(slides.map(x => x.id), P.format);
+  return { pageId: page.id, sectionId: sec.id, slides, photos, warnings: ctx.warnings || [], check };
+}
+
+// ---------------------------------------------------------------- empreinte d'une slide (variété, rapport créatif)
+function fingerprint(fr, s, fond, r, W, H) {
+  const title = fr.findOne(n => n.type === 'TEXT' && n.name === 'Titre');
+  let zone = null, align = null;
+  if (title) {
+    const box = title.absoluteBoundingBox, frBox = fr.absoluteBoundingBox;
+    const cy = (box.y - frBox.y + box.height / 2) / H;
+    zone = cy < 0.36 ? 'haut' : cy > 0.64 ? 'bas' : 'milieu';
+    align = title.textAlignHorizontal === 'CENTER' ? 'centre' : title.textAlignHorizontal === 'RIGHT' ? 'droite' : 'gauche';
+  }
+  const has = (t) => !!fr.findOne(n => n.name === t);
+  return { modele: s.recipe, fond, titre: zone, alignement: align, taille: s.titleSize || null,
+    photo: fond === 'Photo' || has('Photo'), panneau: !!(r.els || []).some(e => e.panel), forme: has('Forme') || has('Filet') || has('Pastille'),
+    chiffre: has('Chiffre'), bulle: !!fr.findOne(n => /^Bulle/.test(n.name)), carte: !!fr.findOne(n => n.type === 'INSTANCE' && /Carte/.test(n.name || '')) };
+}
+
+// ---------------------------------------------------------------- contrôle de charte
+// Vérifie chaque slide : styles de texte de la charte, taille minimale, couleurs de la palette, marges,
+// débordements et textes qui se chevauchent. Renvoie la liste des écarts (vide = conforme).
+async function lumaCheck(frameIds, format) {
+  const styles = new Set(Object.values(LUMA.ts).map(x => x.replace(/,$/, '')));
+  const palette = new Set(Object.values(LUMA.palette).map(h => h.toUpperCase()));
+  const hex = (c) => '#' + [c.r, c.g, c.b].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+  const issues = [];
+  for (const id of frameIds) {
+    const fr = await figma.getNodeByIdAsync(id); if (!fr) continue;
+    const W = fr.width, H = fr.height, F = fr.absoluteBoundingBox;
+    const fmt = format === 'pin' ? 'pin' : (format === 'story' || format === 'tiktok') ? 'story' : 'post';
+    const M = LUMA.margin[fmt] - 2;
+    const add = (msg) => issues.push(`${fr.name} : ${msg}`);
+    const texts = fr.findAll(n => n.type === 'TEXT' && n.visible);
+    const boxes = [];
+    for (const t of texts) {
+      const inInstance = (() => { let p = t.parent; while (p && p !== fr) { if (p.type === 'INSTANCE') return true; p = p.parent; } return false; })();
+      if (!inInstance) {
+        const ids = t.getStyledTextSegments(['textStyleId']).map(g => String(g.textStyleId).replace(/,$/, ''));
+        if (ids.some(x => !styles.has(x))) add(`texte « ${t.characters.slice(0, 30)} » hors styles de la charte`);
+      }
+      const sizes = t.getStyledTextSegments(['fontSize']).map(g => g.fontSize);
+      if (Math.min(...sizes) < LUMA.minText) add(`texte trop petit (${Math.min(...sizes)} px) « ${t.characters.slice(0, 30)} »`);
+      const b = t.absoluteBoundingBox; const x = b.x - F.x, y = b.y - F.y;
+      if (x < M || x + b.width > W - M) add(`texte hors marges « ${t.characters.slice(0, 30)} »`);
+      if (y < 0 || y + b.height > H) add(`texte coupé « ${t.characters.slice(0, 30)} »`);
+      if (!inInstance) boxes.push({ x, y, w: b.width, h: b.height, txt: t.characters.slice(0, 24) });
+    }
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], c = boxes[j];
+      if (a.x < c.x + c.w - 4 && c.x < a.x + a.w - 4 && a.y < c.y + c.h - 4 && c.y < a.y + a.h - 4) add(`textes qui se chevauchent « ${a.txt} » / « ${c.txt} »`);
+    }
+    for (const n of fr.findAll(n => (n.type === 'RECTANGLE' || n.type === 'ELLIPSE' || n.type === 'FRAME') && n.name !== 'Photo')) {
+      let p = n.parent, inInst = false; while (p && p !== fr) { if (p.type === 'INSTANCE') inInst = true; p = p.parent; }
+      if (inInst || !Array.isArray(n.fills)) continue;
+      for (const f of n.fills) if (f.type === 'SOLID' && f.visible !== false && !f.boundVariables?.color && !palette.has(hex(f.color))) add(`couleur hors charte ${hex(f.color)} (${n.name})`);
+    }
+  }
+  return issues;
 }
 
 // ---------------------------------------------------------------- injection d'images

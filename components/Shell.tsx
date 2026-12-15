@@ -1,12 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { CalendarDays, Layers, LayoutDashboard, LogOut, Send, Settings, UserRound, Users } from 'lucide-react';
+import { CalendarDays, FlaskConical, Layers, LayoutDashboard, LogOut, Send, Settings, UserRound, Users } from 'lucide-react';
 import { ToastProvider } from './ui';
 import { AssistantProvider } from './Assistant';
 import { useLive } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
-import type { Batch, Plan, Settings as StudioSettings } from '@/lib/types';
+import type { Batch, Layout, Plan, Settings as StudioSettings } from '@/lib/types';
 import { firstMonthId, inCalendar } from '@/lib/constants';
 
 const dotColor: Record<string, string> = {
@@ -21,6 +21,8 @@ export default function Shell({ email, children }: { email: string; children: Re
   const settings = settingsRows[0];
   const { rows: allPlans } = useLive<Plan>('plans', { order: 'id' });
   const { rows: allBatches } = useLive<Batch>('batches', { order: 'created_at', ascending: false });
+  const { rows: layouts } = useLive<Layout>('layouts');
+  const toValidate = layouts.filter((l) => l.status === 'proposee').length;
   const plans = allPlans.filter((p) => inCalendar(p.id, settings));
   const batches = allBatches.filter((b) => inCalendar(b.plan_id || b.month, settings));
   const now = new Date();
@@ -70,6 +72,8 @@ export default function Shell({ email, children }: { email: string; children: Re
               ))}
             </div>
           )}
+
+          <Link className="nl" href="/labo" aria-current={here('/labo') ? 'page' : undefined}><FlaskConical />Labo{toValidate > 0 && <span className="ct" title={`${toValidate} modèle(s) à valider`} style={{ background: 'var(--warnbg)', color: 'var(--warn)' }}>{toValidate}</span>}</Link>
 
           <div className="sec">Diffuser</div>
           <Link className="nl" href="/publication" aria-current={here('/publication') ? 'page' : undefined}><Send />Publication</Link>

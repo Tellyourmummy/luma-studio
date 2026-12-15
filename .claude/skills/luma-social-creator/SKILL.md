@@ -24,7 +24,7 @@ Le design system est une base, pas une limite. Pour chaque brief, cherche la mei
 | Fichier de production | Figma **LUMA - Réseaux Sociaux** — fileKey `tfrcIclPM872eW8MS7XWWp` |
 | Design system | Page **🧬 Design System — Social** de ce fichier (planches 00 à 07 + section Composants) |
 | Écrans de l'app (captures) | Figma **LUMA - Maquettes & Outils** — fileKey `ofIS3NOaihnf20tmZywJoK` (page « 📲 Écrans application » et pages INTERFACE) |
-| Moteur de construction | `scripts/engine.js` (à coller en tête de chaque `use_figma`) |
+| Moteur de construction | `scripts/engine.js` v3 (à coller en tête de chaque `use_figma`) : recettes, modèles du labo, contrôle de charte |
 | Références | `references/*.md` (lire selon l'étape, voir ci-dessous) |
 
 Ignore la page « 🎨 Identité visuelle » du fichier Maquettes : c'est une archive.
@@ -86,6 +86,12 @@ Court : page Figma créée/complétée, liste des posts (type, rubrique choisie,
 
 ## Mode batch (Luma Studio)
 Si la demande est « Batch à traiter : b… » (routine Claude Code « Production » de Luma Studio), suis `references/batch.md` : tu lis les contenus dans Supabase avec `node scripts/studio.mjs`, tu crées chaque créa avec le déroulé ci-dessus au format de son réseau (Instagram 4:5 et 9:16, TikTok 9:16 avec zones sûres, Pinterest 2:3), tu exportes ses calques (fond + premier plan transparent via `scripts/matte.py`) et tu les envoies dans le stockage Supabase.
+
+## Mode labo (Luma Studio)
+Si la demande est « Labo à préparer : run-00N », suis `references/labo.md` : tu inventes de nouveaux modèles (mises en page décrites en données) à la charte, à partir des notes de l'équipe, des retours sur les modèles existants et du rapport créatif ; tu les dessines sur la page Figma « 🧪 Labo — run N » (démo + titre long, contrôle de charte sans écart), puis tu les proposes dans Supabase. Ils ne servent en production qu'une fois validés dans la page Labo du studio.
+
+## Modèles du labo en production
+Les modèles validés (`node scripts/studio.mjs layouts`) s'utilisent comme des recettes : `SPEC.layouts = [modèles utilisés]` et `{ recipe:'L004', …champs }` dans la slide. `lumaBuild` renvoie pour chaque slide une `fingerprint` (structure de la slide) et un `check` (écarts à la charte : doit être vide). Varie les modèles d'un post à l'autre (règles dans `references/batch.md`, « Plan de variété »).
 
 ## Mode stratégie (Luma Studio)
 Si la demande est « Stratégie à préparer / à mettre à jour / à refaire entièrement : p… », suis `references/strategie.md` : brief de l'équipe d'abord, volumes des réglages, veille sourcée, puis un mois de propositions datées sur Instagram, TikTok et Pinterest écrites dans Supabase. Aucune créa Figma dans ce mode.

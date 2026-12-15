@@ -100,6 +100,8 @@ export type Item = {
   buffer_error?: string | null;
   buffer_due_at?: string | null;
   buffer_scheduled_at?: string | null;
+  layouts?: string[];
+  fingerprint?: Fingerprint[];
 };
 
 export type BufferCfg = {
@@ -127,17 +129,65 @@ export type Settings = {
   networks?: Network[];
   start_month?: string;
   buffer?: BufferCfg;
+  lab_auto?: boolean;
+  lab_day?: number;
+  lab_count?: number;
   updated_at: string;
 };
 
 export type Run = {
   id: string;
-  kind: 'strategie' | 'batch' | 'evolution';
+  kind: 'strategie' | 'batch' | 'evolution' | 'labo';
   mode: string | null;
   targets: string[];
   status: string;
   session_url: string | null;
   error: string | null;
   source: string;
+  created_at: string;
+};
+
+/* ------------------------------------------------------------ labo de modèles */
+/** Empreinte d'une slide (moteur Figma) : sert à repérer les répétitions et à mesurer ce qui marche. */
+export type Fingerprint = {
+  modele?: string; fond?: string; titre?: 'haut' | 'milieu' | 'bas' | null; alignement?: string | null; taille?: string | null;
+  photo?: boolean; panneau?: boolean; forme?: boolean; chiffre?: boolean; bulle?: boolean; carte?: boolean;
+};
+export type LayoutFormat = 'post' | 'story' | 'tiktok' | 'pin';
+export type Layout = {
+  id: string; // = code (colonne générée, pour le temps réel)
+  code: string;
+  name: string;
+  description: string | null;
+  format: LayoutFormat;
+  role: 'couverture' | 'interieur' | 'fin' | 'seul';
+  networks: Network[];
+  fields: Record<string, string>;
+  spec: { fond?: string; overlayLight?: boolean; els: unknown[] };
+  sample: Record<string, unknown>;
+  stress: Record<string, unknown>;
+  status: 'proposee' | 'validee' | 'refusee' | 'retiree';
+  run_id: string | null;
+  preview_url: string | null;
+  figma_url: string | null;
+  feedback: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type LabRun = {
+  id: string;
+  title: string | null;
+  status: 'demande' | 'en_cours' | 'a_valider' | 'termine' | 'erreur';
+  notes: string | null;
+  count: number;
+  figma_page_url: string | null;
+  error: string | null;
+  source: 'app' | 'cron';
+  requested_by: string | null;
+  requested_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
   created_at: string;
 };

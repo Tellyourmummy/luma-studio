@@ -23,10 +23,11 @@ Tu travailles sans personne : décide seul, ne pose aucune question, note tes ch
 
 ## Déroulé
 1. Lis l'id dans le message (« Batch à traiter : b… »). `node scripts/studio.mjs batch <id>` → batch, contenus, `figma_file_key`.
+   Puis `layouts` (modèles validés du labo + leur utilisation récente) et `report --months 2` (ce qui a déjà été beaucoup vu, ce qui marche). Prépare le **plan de variété** du batch (section suivante) avant de créer quoi que ce soit.
 2. `batch:set <id>` avec `{"status":"en_cours","started_at":"<ISO>"}`. Garde les contenus `en_attente` / `a_reprendre`, triés par `idx`.
 3. Pour chaque contenu, dans l'ordre :
    a. **Réserve-le** : `item:claim <itemId>`. Refus = déjà pris ou terminé : passe au suivant.
-   b. **Crée** la créa avec la skill (SKILL.md étapes 2 à 7), au format du tableau. Page Figma = `item.month` ; section `JJ/MM — Réseau — Type — Sujet` (Réseau en clair : Instagram, Facebook, TikTok, Pinterest) (date_iso) sinon `B<idx> — Réseau — Type — Sujet`. `a_reprendre` : applique `revision` sur la créa existante (sa section est dans `figma_url`), modifie plutôt que tout refaire. Lis les `warnings` de lumaBuild (zones sûres TikTok) et corrige avant d'exporter.
+   b. **Crée** la créa avec la skill (SKILL.md étapes 2 à 7), au format du tableau, en suivant le plan de variété. Pour un modèle du labo : passe-le dans `SPEC.layouts` (uniquement ceux utilisés par ce post, tels que renvoyés par `layouts`) et remplis ses `fields` dans la slide : `{ recipe:'L004', title:'…', items:['…'] }`. Lis `check` (contrôle de charte) : corrige tout écart avant d'exporter. Page Figma = `item.month` ; section `JJ/MM — Réseau — Type — Sujet` (Réseau en clair : Instagram, Facebook, TikTok, Pinterest) (date_iso) sinon `B<idx> — Réseau — Type — Sujet`. `a_reprendre` : applique `revision` sur la créa existante (sa section est dans `figma_url`), modifie plutôt que tout refaire. Lis les `warnings` de lumaBuild (zones sûres TikTok) et corrige avant d'exporter.
    c. **Exporte** les calques (fichiers dans un dossier de travail, ex. `./out/`) :
       1. `use_figma` : `lumaExportPlan(sectionId)` → pour chaque slide `frameId`, `fondId`, `w`, `h`, `blocks`.
       2. Fond : `download_assets(nodeId=fondId, png, échelle 1)` → `curl` → JPEG qualité 90 → `<itemId>-sNN-bg.jpg`.
@@ -42,11 +43,21 @@ Tu travailles sans personne : décide seul, ne pose aucune question, note tes ch
         "figma_url":"https://www.figma.com/design/<figma_file_key>/LUMA?node-id=<id de section, - au lieu de :>",
         "figma_page_url":"https://www.figma.com/design/<figma_file_key>/LUMA?node-id=<id de page>",
         "rubrique":"<rubrique>", "decisions":["<choix 1>","<choix 2>"],
+        "layouts":["L004"], "fingerprint":[ /* slides[].fingerprint renvoyés par lumaBuild, dans l'ordre */ ],
         "slides":[{ "bg":"items/<itemId>/s01-bg.jpg", "fg":"items/<itemId>/s01-fg.png", "w":1080, "h":1350, "blocks":[{"x":0,"y":0,"w":0,"h":0}] }] }
       ```
    f. Échec sur un contenu : `lumaExportMode(…,'normal')` si besoin, puis `item:set` `{"status":"erreur","error":"<cause en une phrase>"}` et continue. Crédits Figma AI épuisés : mets la cause exacte (« Crédits Figma AI épuisés ») — pas de secours ChatGPT dans ce mode.
 4. Fin : `batch:set` `{"status":"termine"|"partiel","finished_at":"<ISO>"}`, puis `run:done batch <id> termine` (ou `erreur` + message si rien n'a pu être fait).
 5. Récap court en texte (prêts, erreurs, crédits Figma AI utilisés). **N'envoie aucune notification ni message** : l'application se met à jour seule.
+
+## Plan de variété (modèles du labo)
+Objectif : une identité reconnaissable sans répétition visible dans la grille. Les « modèles » sont les recettes de base (R/S/P, CUSTOM) **et** les modèles validés du labo (L…).
+- **Mix 70 / 20 / 10** sur les contenus du batch : ~70 % modèles éprouvés (les `meilleurs` du rapport ; sans données publiées, les recettes de base et les modèles validés), ~20 % variations (un modèle éprouvé avec un autre fond ou un autre placement de titre), ~10 % nouveautés (modèles validés récemment, `usage.uses` à 0). Avant le lancement (aucune donnée) : utilise chaque modèle validé au moins une fois dans le mois quand le sujet s'y prête.
+- **Jamais deux couvertures de même structure d'affilée** sur un même fil (Instagram, Facebook, TikTok, Pinterest, dans l'ordre des dates) : même modèle, ou même fond + même zone de titre = interdit.
+- **Aucun modèle au-delà de 20 %** des slides d'un réseau dans le batch ; les modèles `surUtilises` du rapport sont limités à 10 %.
+- Un carrousel mélange au moins deux modèles (couverture ≠ intérieur ≠ fin).
+- Le sujet passe avant la variété : un modèle ne doit jamais tordre le message. Si aucun modèle ne colle, CUSTOM.
+- Note dans `decisions` le choix de modèle quand il n'est pas évident (« L005 avant/après : le sujet est un déclic »).
 
 ## Règles
 - Un contenu à la fois, de la réservation à l'enregistrement.

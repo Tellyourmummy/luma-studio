@@ -1,7 +1,8 @@
 import 'server-only';
 
 /** Texte envoyé à la routine « Production » pour chaque type de demande. */
-export function routineText(kind: 'strategie' | 'batch', mode: string, targets: string[]) {
+export function routineText(kind: 'strategie' | 'batch' | 'labo', mode: string, targets: string[]) {
+  if (kind === 'labo') return `Labo à préparer : ${targets.join(', ')}`;
   if (kind === 'batch') return `Batch à traiter : ${targets.join(', ')}`;
   if (mode === 'mettre_a_jour') return `Stratégie à mettre à jour : ${targets.join(', ')}`;
   if (mode === 'refaire') return `Stratégie à refaire entièrement : ${targets.join(', ')}`;
