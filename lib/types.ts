@@ -1,0 +1,120 @@
+import type { Format, ItemType, Network, Rhythm, Volumes } from './constants';
+
+export type Topic = {
+  id: string;
+  title: string;
+  priority: 'incontournable' | 'souhaite';
+  date?: string;
+  network?: Network | 'tous';
+  kind?: string; // genre souhaité ou 'libre'
+  details?: string;
+};
+export type Brief = { topics: Topic[]; recos: string; avoid: string; rhythm: Rhythm; networks: Network[] };
+export type RhythmLine = { label: string; perWeek: number; slots?: string; why?: string };
+
+export type Plan = {
+  id: string;
+  year: number;
+  month_index: number;
+  month: string;
+  name: string | null;
+  status: 'brouillon' | 'en_preparation' | 'proposition' | 'converti' | 'erreur';
+  summary: string | null;
+  objectives: string[];
+  pillars: { name: string; share: number; desc?: string }[];
+  rhythm: Partial<Record<Network, RhythmLine[]>> | RhythmLine[];
+  kpis: string[];
+  trends: { title: string; insight: string; use: string; source?: { label: string; url: string } }[];
+  moments: { date: string; label: string }[];
+  brief: Brief;
+  error: string | null;
+  batch_id: string | null;
+  requested_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Proposal = {
+  id: string;
+  plan_id: string;
+  network: Network;
+  idx: number | null;
+  date: string | null;
+  time: string | null;
+  type: ItemType;
+  format: Format;
+  pillar: string | null;
+  trend: string | null;
+  hook: string | null;
+  objective: string | null;
+  caption: string | null;
+  notes: string | null;
+  topic_id: string | null;
+  origin: 'claude' | 'manuel';
+  status: 'proposee' | 'retenue' | 'ecartee';
+  item_id: string | null;
+  batch_id: string | null;
+};
+
+export type Batch = {
+  id: string;
+  name: string;
+  month: string | null;
+  source: string | null;
+  plan_id: string | null;
+  status: 'en_attente' | 'demande' | 'en_cours' | 'termine' | 'partiel' | 'erreur';
+  item_count: number;
+  created_at: string;
+};
+
+export type Slide = { bg: string; fg?: string | null; w?: number; h?: number; blocks?: { x: number; y: number; w: number; h: number }[] };
+export type Video = { path: string; preset?: string; duration?: number; created_at?: string };
+
+export type Item = {
+  id: string;
+  batch_id: string;
+  idx: number;
+  network: Network;
+  type: ItemType;
+  format: Format;
+  caption: string | null;
+  hook: string | null;
+  month: string | null;
+  date_iso: string | null;
+  time: string | null;
+  notes: string | null;
+  proposal_id: string | null;
+  animated: boolean | null;
+  status: 'en_attente' | 'a_reprendre' | 'en_cours' | 'pret' | 'erreur';
+  error: string | null;
+  revision: string | null;
+  rubrique: string | null;
+  decisions: string[];
+  figma_url: string | null;
+  figma_page_url: string | null;
+  slides: Slide[];
+  videos: Video[];
+  preset: string | null;
+};
+
+export type Settings = {
+  id: 1;
+  volumes: Volumes;
+  default_rhythm: Rhythm;
+  auto_strategy: boolean;
+  auto_strategy_day: number;
+  figma_file_key: string | null;
+  updated_at: string;
+};
+
+export type Run = {
+  id: string;
+  kind: 'strategie' | 'batch' | 'evolution';
+  mode: string | null;
+  targets: string[];
+  status: string;
+  session_url: string | null;
+  error: string | null;
+  source: string;
+  created_at: string;
+};

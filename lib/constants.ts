@@ -1,0 +1,99 @@
+// Référentiels partagés par toute l'application.
+
+export const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+export const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+
+export type Network = 'instagram' | 'tiktok' | 'pinterest';
+export type ItemType = 'post' | 'story' | 'reel' | 'video' | 'pin';
+export type Format = 'seul' | 'carrousel';
+export type Rhythm = 'leger' | 'standard' | 'intense';
+
+export const NETWORKS: { id: Network; label: string; color: string; hint: string }[] = [
+  { id: 'instagram', label: 'Instagram', color: '#C8577A', hint: 'Posts 4:5, carrousels, stories et reels 9:16' },
+  { id: 'tiktok', label: 'TikTok', color: '#1F1F1F', hint: 'Vidéos verticales 9:16 uniquement' },
+  { id: 'pinterest', label: 'Pinterest', color: '#C8232C', hint: 'Épingles image 2:3 uniquement' },
+];
+export const NET = Object.fromEntries(NETWORKS.map((n) => [n.id, n])) as Record<Network, (typeof NETWORKS)[number]>;
+
+/** Clé de « genre » de contenu, utilisée pour les couleurs, les compteurs et les volumes. */
+export type Kind = 'post' | 'carrousel' | 'story' | 'reel' | 'video' | 'pin';
+export const KIND: Record<Kind, { label: string; color: string; network: Network; size: [number, number] }> = {
+  post: { label: 'Post', color: '#FBB355', network: 'instagram', size: [1080, 1350] },
+  carrousel: { label: 'Carrousel', color: '#A67029', network: 'instagram', size: [1080, 1350] },
+  story: { label: 'Story', color: '#E9845B', network: 'instagram', size: [1080, 1920] },
+  reel: { label: 'Reel', color: '#6B3A1F', network: 'instagram', size: [1080, 1920] },
+  video: { label: 'Vidéo TikTok', color: '#2F2F2F', network: 'tiktok', size: [1080, 1920] },
+  pin: { label: 'Épingle', color: '#C8232C', network: 'pinterest', size: [1000, 1500] },
+};
+export const IG_KINDS: Kind[] = ['post', 'carrousel', 'story', 'reel'];
+
+export function kindOf(type: string, format?: string | null): Kind {
+  if (type === 'post') return format === 'carrousel' ? 'carrousel' : 'post';
+  if (type === 'story' || type === 'reel' || type === 'video' || type === 'pin') return type;
+  return 'post';
+}
+/** Type + format + réseau à partir d'un genre. */
+export function fromKind(k: Kind): { type: ItemType; format: Format; network: Network } {
+  if (k === 'carrousel') return { type: 'post', format: 'carrousel', network: 'instagram' };
+  if (k === 'story') return { type: 'story', format: 'carrousel', network: 'instagram' };
+  return { type: k as ItemType, format: 'seul', network: KIND[k].network };
+}
+export const isVertical = (type: string) => type === 'story' || type === 'reel' || type === 'video';
+export const isVideoType = (type: string) => type === 'reel' || type === 'video';
+
+export const RHYTHMS: { id: Rhythm; label: string }[] = [
+  { id: 'leger', label: 'Léger' },
+  { id: 'standard', label: 'Standard' },
+  { id: 'intense', label: 'Intense' },
+];
+
+export type Volumes = {
+  instagram: Record<Rhythm, { post: number; carrousel: number; story: number; reel: number }>;
+  tiktok: Record<Rhythm, number>;
+  pinterest: Record<Rhythm, number>;
+};
+export const DEFAULT_VOLUMES: Volumes = {
+  instagram: {
+    leger: { post: 3, carrousel: 6, story: 6, reel: 5 },
+    standard: { post: 5, carrousel: 9, story: 8, reel: 8 },
+    intense: { post: 6, carrousel: 12, story: 12, reel: 10 },
+  },
+  tiktok: { leger: 8, standard: 12, intense: 20 },
+  pinterest: { leger: 8, standard: 12, intense: 20 },
+};
+
+export const ST: Record<string, string> = {
+  en_attente: 'En attente', a_reprendre: 'À reprendre', en_cours: 'En cours', pret: 'Prêt', erreur: 'Erreur',
+  demande: 'Demandé', termine: 'Terminé', partiel: 'Partiel',
+  proposee: 'Proposée', retenue: 'Retenue', ecartee: 'Écartée',
+  brouillon: 'Brief prêt', en_preparation: 'En préparation', proposition: 'Proposition', converti: 'En production',
+  vide: 'À planifier', envoye: 'Envoyé', non_configure: 'Non configuré',
+};
+
+export const PRIO: Record<string, string> = { incontournable: 'Incontournable', souhaite: 'Souhaité' };
+
+export const planId = (y: number, m: number) => `p${y}${String(m + 1).padStart(2, '0')}`;
+export function monthFromId(id: string) {
+  const m = /^p(\d{4})(\d{2})$/.exec(id || '');
+  if (!m) return null;
+  const year = +m[1], monthIndex = +m[2] - 1;
+  if (monthIndex < 0 || monthIndex > 11) return null;
+  return { id, year, monthIndex, month: `${MOIS[monthIndex]} ${year}` };
+}
+export function monthsAhead(n = 12, from = new Date()) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const d = new Date(from.getFullYear(), from.getMonth() + i, 1);
+    out.push(monthFromId(planId(d.getFullYear(), d.getMonth()))!);
+  }
+  return out;
+}
+export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export function fmtDate(iso?: string | null) {
+  if (!iso) return '';
+  const d = new Date(iso + 'T12:00:00');
+  return isNaN(+d) ? iso : d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+export const plain = (s?: string | null) => String(s ?? '').replace(/\*/g, '');
+export const norm = (s: unknown) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+export const isHttps = (u: unknown): u is string => typeof u === 'string' && u.startsWith('https://');

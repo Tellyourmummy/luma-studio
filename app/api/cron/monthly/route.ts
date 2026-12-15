@@ -1,0 +1,42 @@
+import { NextResponse } from 'next/server';
+import { supabaseAdmin } from '@/lib/supabase/server';
+import { fireRoutine, routineText } from '@/lib/routine';
+import { MOIS } from '@/lib/constants';
+
+// Appelée chaque matin par Vercel Cron. Le jour choisi (15 par défaut, heure de Madrid),
+// lance la stratégie du mois suivant si elle n'est pas déjà faite ou en cours.
+export async function GET(request: Request) {
+  if (!process.env.CRON_SECRET || request.headers.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
+    return NextResponse.json({ error: 'interdit' }, { status: 401 });
+  }
+  const db = supabaseAdmin();
+  const { data: settings } = await db.from('settings').select('*').eq('id', 1).single();
+  if (!settings?.auto_strategy) return NextResponse.json({ skipped: 'désactivé' });
+
+  const parts = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Madrid', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const day = get('day'), month = get('month') - 1, year = get('year');
+  const force = new URL(request.url).searchParams.get('force') === '1';
+  if (day !== settings.auto_strategy_day && !force) return NextResponse.json({ skipped: `jour ${day}` });
+
+  const next = new Date(year, month + 1, 1);
+  const id = `p${next.getFullYear()}${String(next.getMonth() + 1).padStart(2, '0')}`;
+  const { data: plan } = await db.from('plans').select('id,status').eq('id', id).maybeSingle();
+  if (plan && !['brouillon', 'erreur'].includes(plan.status)) return NextResponse.json({ skipped: `${id} déjà ${plan.status}` });
+
+  const now = new Date().toISOString();
+  if (!plan) {
+    await db.from('plans').insert({
+      id, year: next.getFullYear(), month_index: next.getMonth(), month: `${MOIS[next.getMonth()]} ${next.getFullYear()}`,
+      name: `Stratégie ${MOIS[next.getMonth()]} ${next.getFullYear()}`, status: 'en_preparation', requested_at: now,
+      brief: { topics: [], recos: '', avoid: '', rhythm: settings.default_rhythm, networks: ['instagram', 'tiktok', 'pinterest'] },
+    });
+  } else {
+    await db.from('plans').update({ status: 'en_preparation', requested_at: now, error: null }).eq('id', id);
+  }
+  const text = routineText('strategie', 'preparer', [id]);
+  const fire = await fireRoutine(text);
+  await db.from('runs').insert({ kind: 'strategie', mode: 'preparer', targets: [id], source: 'cron', status: fire.ok ? 'envoye' : fire.reason === 'non_configure' ? 'non_configure' : 'erreur', session_url: fire.ok ? fire.sessionUrl : null, error: fire.ok ? null : fire.message });
+  if (!fire.ok) await db.from('plans').update({ status: plan?.status ?? 'brouillon', error: `Lancement automatique du ${day} impossible : ${fire.message}` }).eq('id', id);
+  return NextResponse.json({ id, fired: fire.ok });
+}
