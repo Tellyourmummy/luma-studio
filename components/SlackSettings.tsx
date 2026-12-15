@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useToast } from '@/components/ui';
 
-type State = { configured: boolean; hint: string | null; app_url: string | null; on_strategy: boolean; on_design: boolean };
+type State = { configured: boolean; hint: string | null; app_url: string | null; on_strategy: boolean; on_design: boolean; on_publication?: boolean };
 
 async function call(method: 'GET' | 'POST' | 'PUT', body?: unknown) {
   const res = await fetch('/api/slack', { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
@@ -40,7 +40,7 @@ export default function SlackSettings() {
   const show = editing || (st && !st.configured);
   return (
     <section className="panel" id="slack">
-      <div className="ptitle"><h2>Alertes Slack</h2><span className="note">Un message sur le channel de l’équipe quand une stratégie est prête et quand un design est terminé.</span></div>
+      <div className="ptitle"><h2>Alertes Slack</h2><span className="note">Un message sur le channel de l’équipe aux grandes étapes : stratégie prête, design terminé, mois planifié sur Buffer.</span></div>
       <div className="pbody" style={{ display: 'grid', gap: 16 }}>
         {err && <div className="errbox">{err}</div>}
         {!st && !err && <p className="note">Chargement…</p>}
@@ -75,6 +75,13 @@ export default function SlackSettings() {
                 <span className="track" aria-hidden="true"><span /></span>
                 Design : batch terminé, terminé en partie ou en échec
               </label>
+              {st.on_publication !== undefined && (
+                <label className="switch">
+                  <input type="checkbox" role="switch" disabled={!st.configured || !!busy} checked={st.on_publication} onChange={(e) => save({ on_publication: e.target.checked }, 'sw')} />
+                  <span className="track" aria-hidden="true"><span /></span>
+                  Publication : tous les contenus retenus du mois sont planifiés sur Buffer
+                </label>
+              )}
             </div>
             {!st.configured && (
               <details className="help">

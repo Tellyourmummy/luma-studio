@@ -95,7 +95,27 @@ export type Item = {
   slides: Slide[];
   videos: Video[];
   preset: string | null;
+  buffer_status?: 'en_cours' | 'planifie' | 'publie' | 'erreur' | null;
+  buffer_post_ids?: string[];
+  buffer_error?: string | null;
+  buffer_due_at?: string | null;
+  buffer_scheduled_at?: string | null;
 };
+
+export type BufferCfg = {
+  organization_id?: string;
+  channels?: Partial<Record<Network, string>>;
+  pinterest_board?: string;
+  pinterest_link?: string;
+  last_sync?: string;
+  last_sync_error?: string | null;
+};
+export type BufferPostRow = {
+  id: string; item_id: string | null; channel_id: string | null; network: Network | null; status: string | null;
+  due_at: string | null; sent_at: string | null; text: string | null; external_link: string | null;
+  metrics: Record<string, number>; metrics_updated_at: string | null;
+};
+export type BufferStat = { id: string; network: Network; period: 'courante' | 'precedente'; start_at: string; end_at: string; metrics: Record<string, number>; metrics_updated_at: string | null; synced_at: string };
 
 export type Settings = {
   id: 1;
@@ -104,6 +124,7 @@ export type Settings = {
   auto_strategy: boolean;
   auto_strategy_day: number;
   figma_file_key: string | null;
+  buffer?: BufferCfg;
   updated_at: string;
 };
 

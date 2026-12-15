@@ -1,0 +1,105 @@
+import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { plain } from '@/lib/constants';
+import type { Item } from '@/lib/types';
+import { BufferError, createPost, deletePost, madridToUtc, uploadFromUrl, type CreatePost } from './buffer';
+
+export type BufferCfg = {
+  organization_id?: string;
+  channels?: Partial<Record<'instagram' | 'tiktok' | 'pinterest', string>>;
+  pinterest_board?: string;
+  pinterest_link?: string;
+  last_sync?: string;
+  last_sync_error?: string | null;
+};
+
+export async function readCfg(db: SupabaseClient): Promise<BufferCfg> {
+  const { data, error } = await db.from('settings').select('buffer').eq('id', 1).maybeSingle();
+  if (error) throw new BufferError(/buffer/.test(error.message) ? 'Lance d’abord la migration 0004_buffer.sql dans Supabase.' : error.message, 409, 'migration');
+  return (data?.buffer ?? {}) as BufferCfg;
+}
+
+const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+/** Retire les posts Buffer d'un contenu (avant une nouvelle planification ou sur demande). */
+export async function unscheduleItem(db: SupabaseClient, item: Pick<Item, 'id'> & { buffer_post_ids?: string[] | null }) {
+  for (const id of item.buffer_post_ids ?? []) await deletePost(id);
+  await db.from('buffer_posts').delete().in('id', item.buffer_post_ids ?? []);
+  await db.from('items').update({ buffer_status: null, buffer_post_ids: [], buffer_error: null, buffer_due_at: null, buffer_scheduled_at: null }).eq('id', item.id);
+}
+
+/**
+ * Planifie un contenu « prêt » sur Buffer à sa date (heure de Madrid).
+ * Images : fichiers JPEG déjà composés par le navigateur dans media/buffer/<item>/… (paths) ; vidéos : dernier MP4 du contenu.
+ */
+export async function scheduleItem(db: SupabaseClient, itemId: string, paths: string[]) {
+  const cfg = await readCfg(db);
+  const { data: item, error } = await db.from('items').select('*').eq('id', itemId).maybeSingle();
+  if (error) throw new BufferError(error.message, 500);
+  if (!item) throw new BufferError('Contenu introuvable.', 404);
+  const it = item as Item & { buffer_post_ids: string[] | null };
+
+  if (!cfg.organization_id) throw new BufferError('Choisis l’organisation Buffer dans Réglages → Buffer.', 400, 'config');
+  const channelId = cfg.channels?.[it.network];
+  if (!channelId) throw new BufferError(`Aucun compte ${it.network} associé dans Réglages → Buffer.`, 400, 'config');
+  if (it.status !== 'pret') throw new BufferError('Ce contenu n’est pas encore prêt.', 400);
+  if (!it.date_iso) throw new BufferError('Ce contenu n’a pas de date de publication.', 400);
+  const dueAt = madridToUtc(it.date_iso, it.time);
+  if (new Date(dueAt).getTime() < Date.now() + 5 * 60_000) throw new BufferError('La date de publication est passée : change-la dans la stratégie ou publie ce contenu à la main.', 400, 'date');
+
+  const isVideo = it.type === 'reel' || it.type === 'video';
+  let files: { path: string; name: string }[];
+  if (isVideo) {
+    const v = [...(it.videos ?? [])].sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')))[0];
+    if (!v?.path) throw new BufferError('Vidéo à générer d’abord (studio vidéo du batch).', 400, 'video');
+    files = [{ path: v.path, name: `${it.id}.mp4` }];
+  } else {
+    const ok = paths.filter((p) => typeof p === 'string' && p.startsWith(`buffer/${it.id}/`) && /\.(jpe?g|png)$/i.test(p));
+    if (!ok.length) throw new BufferError('Images introuvables pour ce contenu.', 400);
+    files = ok.slice(0, it.network === 'pinterest' ? 1 : 10).map((p, k) => ({ path: p, name: `${it.id}-${k + 1}.${p.split('.').pop()}` }));
+  }
+  if (it.network === 'pinterest' && !cfg.pinterest_board) throw new BufferError('Choisis le tableau Pinterest dans Réglages → Buffer.', 400, 'config');
+
+  await db.from('items').update({ buffer_status: 'en_cours', buffer_error: null }).eq('id', it.id);
+  const created: string[] = [];
+  try {
+    if (it.buffer_post_ids?.length) for (const id of it.buffer_post_ids) await deletePost(id);
+
+    const { data: signed, error: se } = await db.storage.from('media').createSignedUrls(files.map((f) => f.path), 900);
+    if (se || !signed) throw new BufferError(`Lien des fichiers impossible : ${se?.message ?? 'inconnu'}`, 500);
+    const assets: CreatePost['assets'] = [];
+    for (let k = 0; k < files.length; k++) {
+      const url = signed[k]?.signedUrl;
+      if (!url) throw new BufferError(`Fichier manquant : ${files[k].path}`, 400);
+      const a = await uploadFromUrl(url, files[k].name, cfg.organization_id);
+      assets.push(a.type === 'video' ? { video: { id: a.id } } : { image: { id: a.id } });
+    }
+
+    const text = String(it.caption ?? '').trim();
+    const hook = plain(it.hook).trim();
+    if (it.network === 'instagram') {
+      if (it.type === 'story') {
+        // Une story par écran, à une minute d'écart pour garder l'ordre.
+        for (let k = 0; k < assets.length; k++) {
+          created.push(await createPost({ channelId, text: '', dueAt: new Date(new Date(dueAt).getTime() + k * 60_000).toISOString(), assets: [assets[k]], metadata: { instagram: { type: 'story', shouldShareToFeed: false } } }));
+        }
+      } else {
+        created.push(await createPost({ channelId, text: cut(text, 2200), dueAt, assets, metadata: { instagram: { type: it.type === 'reel' ? 'reel' : 'post', shouldShareToFeed: true } } }));
+      }
+    } else if (it.network === 'tiktok') {
+      created.push(await createPost({ channelId, text: cut(text, 2200), dueAt, assets, metadata: { tiktok: { title: cut(hook, 90) } } }));
+    } else {
+      created.push(await createPost({ channelId, text: cut(text, 500), dueAt, assets: assets.slice(0, 1), metadata: { pinterest: { boardServiceId: cfg.pinterest_board, title: cut(hook || text, 100), ...(cfg.pinterest_link ? { url: cfg.pinterest_link } : {}) } } }));
+    }
+  } catch (e) {
+    for (const id of created) await deletePost(id).catch(() => {});
+    const msg = e instanceof Error ? e.message : String(e);
+    await db.from('items').update({ buffer_status: 'erreur', buffer_error: msg, buffer_post_ids: [] }).eq('id', it.id);
+    throw e;
+  }
+
+  const now = new Date().toISOString();
+  await db.from('items').update({ buffer_status: 'planifie', buffer_post_ids: created, buffer_error: null, buffer_due_at: dueAt, buffer_scheduled_at: now }).eq('id', it.id);
+  await db.from('buffer_posts').upsert(created.map((id) => ({ id, item_id: it.id, channel_id: channelId, network: it.network, status: 'scheduled', due_at: dueAt, text: String(it.caption ?? '').slice(0, 500), synced_at: now })));
+  return { post_ids: created, due_at: dueAt };
+}

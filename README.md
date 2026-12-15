@@ -69,6 +69,15 @@ Ajoute `ROUTINE_PROD_URL` (la Fire URL) et `ROUTINE_PROD_TOKEN` (le jeton), puis
 ### 6. Premier test
 Ouvre un mois dans **Stratégie**, écris un brief court et clique **Lancer la proposition**. Le suivi du lancement est sur claude.ai/code/routines (chaque lancement = une session).
 
+## Buffer et tableau de bord
+1. Supabase → **SQL Editor** → colle `supabase/migrations/0004_buffer.sql` → **Run**.
+2. Vercel → **Settings → Environment Variables** → `BUFFER_API_KEY` = la clé personnelle Buffer (Production + Preview) → **Redeploy**.
+3. Studio → **Réglages → Buffer** : choisis l'organisation, le compte de chaque réseau, le tableau Pinterest (et le lien des épingles), **Enregistrer les comptes**, puis **Actualiser les statistiques**.
+
+- **Tableau de bord** (page d'accueil) : KPI des 30 derniers jours vs les 30 d'avant par réseau (vues, portée, interactions, taux d'engagement, enregistrements, nouveaux abonnés, posts), meilleurs posts, avancement de la production, 7 prochains jours, et la liste **À faire** (brief à écrire avant le lancement auto, propositions à trier, production à lancer, contenus en erreur, vidéos à générer, contenus à planifier, publications en échec…).
+- **Publication** : par mois, état de chaque contenu retenu et bouton **Planifier sur Buffer** (le navigateur compose les visuels en JPEG, le serveur les envoie à Buffer puis programme le post à la date et l'heure de la stratégie, heure de Madrid, en publication automatique). Carrousel = un post multi-images ; story = un post par écran ; reel et TikTok = la dernière vidéo du studio vidéo ; Pinterest = première image + titre + lien. Replanifier / Retirer sur chaque ligne.
+- Statistiques et états (publié, en échec) rafraîchis chaque matin par la tâche quotidienne et à la demande (au plus toutes les 10 min). Alerte Slack quand tous les contenus retenus d'un mois sont planifiés (interrupteur « Publication »).
+
 ## Assistant IA
 1. Vercel → projet → **Settings → Environment Variables** → **Add** : nom `ANTHROPIC_API_KEY`, valeur = la clé (sk-ant-…), cocher **Production** et **Preview** → **Save**.
 2. **Deployments → ⋯ → Redeploy** (la variable n'est prise en compte qu'au déploiement suivant).
@@ -93,4 +102,3 @@ Formats : Instagram post et carrousel 1080×1350, story et reel 1080×1920 ; Tik
 
 ## Prochains lots
 - **Lot 3, recommandations et versions** : formulaire de demande d'évolution, routine « Évolutions » qui code la demande sur une branche, version de test Vercel à valider, historique et retour arrière.
-- **Buffer + dashboard** : publication via Buffer ; page d'accueil avec KPI (statistiques Buffer) et liste des actions en attente.

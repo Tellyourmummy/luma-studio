@@ -11,7 +11,7 @@ async function me() {
 }
 const isHook = (u: unknown): u is string => typeof u === 'string' && /^https:\/\/hooks\.slack\.com\/[A-Za-z0-9/_-]+$/.test(u) && u.length < 300;
 
-type Row = { webhook_url: string | null; app_url: string | null; on_strategy: boolean; on_design: boolean };
+type Row = { webhook_url: string | null; app_url: string | null; on_strategy: boolean; on_design: boolean; on_publication?: boolean };
 function view(r: Row | null) {
   return {
     configured: !!r?.webhook_url,
@@ -19,10 +19,12 @@ function view(r: Row | null) {
     app_url: r?.app_url ?? null,
     on_strategy: r?.on_strategy ?? true,
     on_design: r?.on_design ?? true,
+    // présent seulement après la migration 0004
+    ...(r && 'on_publication' in r ? { on_publication: r.on_publication } : {}),
   };
 }
 async function read() {
-  const { data, error } = await supabaseAdmin().from('slack_config').select('webhook_url,app_url,on_strategy,on_design').eq('id', 1).maybeSingle();
+  const { data, error } = await supabaseAdmin().from('slack_config').select('*').eq('id', 1).maybeSingle();
   if (error) throw new Error(/slack_config/.test(error.message) ? 'migration' : error.message);
   return data as Row | null;
 }
@@ -50,6 +52,7 @@ export async function POST(request: Request) {
   }
   if (typeof body?.on_strategy === 'boolean') patch.on_strategy = body.on_strategy;
   if (typeof body?.on_design === 'boolean') patch.on_design = body.on_design;
+  if (typeof body?.on_publication === 'boolean') patch.on_publication = body.on_publication;
   if (typeof body?.app_url === 'string' && /^https:\/\/[^/\s]+$/.test(body.app_url)) patch.app_url = body.app_url;
   try {
     await read();

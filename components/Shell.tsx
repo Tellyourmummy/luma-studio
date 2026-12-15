@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { CalendarDays, Layers, LogOut, Send, Settings, UserRound, Users } from 'lucide-react';
+import { CalendarDays, Layers, LayoutDashboard, LogOut, Send, Settings, UserRound, Users } from 'lucide-react';
 import { ToastProvider } from './ui';
 import { AssistantProvider } from './Assistant';
 import { useLive } from '@/lib/hooks';
@@ -40,6 +40,8 @@ export default function Shell({ email, children }: { email: string; children: Re
             <span>Luma Studio<small>Réseaux sociaux</small></span>
           </div>
 
+          <Link className="nl" href="/tableau-de-bord" aria-current={here('/tableau-de-bord') ? 'page' : undefined} style={{ marginBottom: 6 }}><LayoutDashboard />Tableau de bord</Link>
+
           <div className="sec">Planifier</div>
           <Link className="nl" href="/strategie" aria-current={here('/strategie', true) ? 'page' : undefined}><CalendarDays />Stratégie<span className="ct">{plans.length || ''}</span></Link>
           {upcoming.length > 0 && (
@@ -65,7 +67,7 @@ export default function Shell({ email, children }: { email: string; children: Re
           )}
 
           <div className="sec">Diffuser</div>
-          <Link className="nl" href="/publication" aria-current={here('/publication') ? 'page' : undefined}><Send />Publication<span className="tag">bientôt</span></Link>
+          <Link className="nl" href="/publication" aria-current={here('/publication') ? 'page' : undefined}><Send />Publication</Link>
 
           <div className="sec">Studio</div>
           <Link className="nl" href="/reglages" aria-current={here('/reglages') ? 'page' : undefined}><Settings />Réglages</Link>

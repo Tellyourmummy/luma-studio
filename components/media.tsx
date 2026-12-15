@@ -48,7 +48,9 @@ export function Preview({ item, url, offset }: { item: Item; url: (p?: string | 
 }
 
 /* ------------------------------------------------------------ export d'images */
-export async function slidePng(s: Slide): Promise<Blob> {
+export async function slidePng(s: Slide): Promise<Blob> { return slideImage(s, 'image/png'); }
+/** Visuel final d'un écran (fond + calque texte), en PNG ou JPEG. */
+export async function slideImage(s: Slide, type: 'image/png' | 'image/jpeg', quality = 0.92): Promise<Blob> {
   const bgUrl = signedUrlNow(s.bg), fgUrl = s.fg ? signedUrlNow(s.fg) : null;
   const bg = await loadImg(s.bg, bgUrl!);
   const fg = s.fg && fgUrl ? await loadImg(s.fg, fgUrl) : null;
@@ -57,7 +59,7 @@ export async function slidePng(s: Slide): Promise<Blob> {
   const x = c.getContext('2d')!;
   x.drawImage(bg, 0, 0, c.width, c.height);
   if (fg) x.drawImage(fg, 0, 0, c.width, c.height);
-  return new Promise((r) => c.toBlob((b) => r(b!), 'image/png'));
+  return new Promise((r) => c.toBlob((b) => r(b!), type, quality));
 }
 const slug = (s?: string | null) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'luma';
 export const itemFolder = (i: Item) => `${String(i.idx).padStart(2, '0')}-${i.network}-${i.type}${i.format === 'carrousel' ? '-carrousel' : ''}${i.rubrique ? '-' + slug(i.rubrique) : ''}`;
