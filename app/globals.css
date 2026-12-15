@@ -379,3 +379,5 @@ th.num{text-align:right}
 @media (max-width:1100px){.content.dash{grid-template-columns:1fr}.todo{position:static;order:-1}}
 .netpick{display:grid;gap:12px}
 .netpick .switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button.linkbtn{display:inline;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:var(--car);font-weight:500;font-size:inherit;text-decoration:underline;text-underline-offset:2px}
+button.linkbtn:hover{background:none;color:var(--ink)}

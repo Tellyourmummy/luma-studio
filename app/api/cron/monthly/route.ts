@@ -32,6 +32,7 @@ export async function GET(request: Request) {
 
   const next = new Date(year, month + 1, 1);
   const id = `p${next.getFullYear()}${String(next.getMonth() + 1).padStart(2, '0')}`;
+  if (settings.start_month && id < settings.start_month) return NextResponse.json({ buffer, skipped: `${id} avant le début du calendrier (${settings.start_month})` });
   const { data: plan } = await db.from('plans').select('id,status').eq('id', id).maybeSingle();
   if (plan && !['brouillon', 'erreur'].includes(plan.status)) return NextResponse.json({ buffer, skipped: `${id} déjà ${plan.status}` });
 

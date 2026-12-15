@@ -5,24 +5,32 @@ import { Bar, Kpi, Status, useToast } from '@/components/ui';
 import { useLaunch } from '@/components/Launch';
 import { useLive } from '@/lib/hooks';
 import { ensurePlan } from '@/lib/plans';
-import { KIND, MOIS, NETWORKS, fmtDate, kindOf, monthFromId, monthsAhead } from '@/lib/constants';
-import type { Plan, Proposal } from '@/lib/types';
+import { KIND, MOIS, NETWORKS, firstMonthId, fmtDate, kindOf, monthFromId, monthsAhead, startOf } from '@/lib/constants';
+import type { Plan, Proposal, Settings } from '@/lib/types';
 
 const canLaunch = (p?: Plan) => !p || p.status === 'brouillon' || p.status === 'erreur';
 
 export default function StrategyOverview() {
-  const { rows: plans } = useLive<Plan>('plans', { order: 'id' });
-  const { rows: props } = useLive<Proposal>('proposals');
+  const { rows: settingsRows } = useLive<Settings>('settings');
+  const settings = settingsRows[0];
+  const { rows: allPlans } = useLive<Plan>('plans', { order: 'id' });
+  const { rows: allProps } = useLive<Proposal>('proposals');
+  // Rien d'antérieur au début du calendrier (réglage) dans cette page.
+  const plans = useMemo(() => allPlans.filter((p) => p.id >= startOf(settings)), [allPlans, settings]);
+  const props = useMemo(() => allProps.filter((p) => p.plan_id >= startOf(settings)), [allProps, settings]);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const { launch, dialog } = useLaunch();
 
   const months = useMemo(() => {
-    const ahead = monthsAhead(12);
-    const past = plans.filter((p) => !ahead.some((m) => m.id === p.id)).map((p) => monthFromId(p.id)!).filter(Boolean);
+    // Le calendrier commence au réglage « Début du calendrier » : rien d'antérieur n'est affiché.
+    const first = monthFromId(firstMonthId(settings))!;
+    const ahead = monthsAhead(12, new Date(first.year, first.monthIndex, 1));
+    const start = startOf(settings);
+    const past = plans.filter((p) => p.id >= start && !ahead.some((m) => m.id === p.id)).map((p) => monthFromId(p.id)!).filter(Boolean);
     return [...past, ...ahead];
-  }, [plans]);
+  }, [plans, settings]);
   const byPlan = useMemo(() => {
     const m: Record<string, Proposal[]> = {};
     props.forEach((p) => (m[p.plan_id] ??= []).push(p));

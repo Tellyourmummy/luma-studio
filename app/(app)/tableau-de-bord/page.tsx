@@ -5,7 +5,7 @@ import { ArrowDownRight, ArrowUpRight, ExternalLink } from 'lucide-react';
 import { Bar, Ital, NetTag, Seg, Status, TypeTag, useToast } from '@/components/ui';
 import { fmtAgo } from '@/components/BufferSettings';
 import { useLive } from '@/lib/hooks';
-import { fmtDate, isoDay, MOIS, monthFromId, NET, plain, type Network } from '@/lib/constants';
+import { firstMonthId, fmtDate, inCalendar, isoDay, MOIS, monthFromId, NET, plain, type Network } from '@/lib/constants';
 import type { Batch, BufferPostRow, BufferStat, Item, Plan, Proposal, Run, Settings } from '@/lib/types';
 
 type M = Record<string, number>;
@@ -50,15 +50,21 @@ function Delta({ cur, prev, pct }: { cur?: number; prev?: number; pct?: boolean 
 
 export default function Dashboard() {
   const toast = useToast();
-  const { rows: plans } = useLive<Plan>('plans', { order: 'id' });
-  const { rows: proposals } = useLive<Proposal>('proposals');
-  const { rows: batches } = useLive<Batch>('batches', { order: 'created_at', ascending: false });
-  const { rows: items } = useLive<Item>('items');
-  const { rows: runs } = useLive<Run>('runs', { order: 'created_at', ascending: false });
+  const { rows: allPlans } = useLive<Plan>('plans', { order: 'id' });
+  const { rows: allProposals } = useLive<Proposal>('proposals');
+  const { rows: allBatches } = useLive<Batch>('batches', { order: 'created_at', ascending: false });
+  const { rows: allItems } = useLive<Item>('items');
+  const { rows: allRuns } = useLive<Run>('runs', { order: 'created_at', ascending: false });
   const { rows: stats } = useLive<BufferStat>('buffer_stats');
   const { rows: bposts } = useLive<BufferPostRow>('buffer_posts', { order: 'due_at', ascending: false });
   const { rows: settingsRows } = useLive<Settings>('settings');
   const settings = settingsRows[0];
+  // Rien d'antérieur au début du calendrier (réglage) : ni dans les chiffres de production, ni dans la to-do.
+  const plans = useMemo(() => allPlans.filter((p) => inCalendar(p.id, settings)), [allPlans, settings]);
+  const proposals = useMemo(() => allProposals.filter((p) => inCalendar(p.plan_id, settings)), [allProposals, settings]);
+  const batches = useMemo(() => allBatches.filter((b) => inCalendar(b.plan_id || b.month, settings)), [allBatches, settings]);
+  const items = useMemo(() => allItems.filter((i) => inCalendar(i.month, settings)), [allItems, settings]);
+  const runs = useMemo(() => allRuns.filter((r) => r.kind !== 'strategie' || inCalendar(r.targets[0], settings)), [allRuns, settings]);
   const cfg = settings?.buffer ?? {};
   const bufferOn = !!cfg.organization_id && Object.values(cfg.channels ?? {}).some(Boolean);
   const [scope, setScope] = useState<Scope>('tous');
@@ -68,8 +74,9 @@ export default function Dashboard() {
 
   const now = new Date();
   const today = isoDay(now);
-  const curId = `p${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const nextD = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const curId = firstMonthId(settings, now);
+  const curM = monthFromId(curId)!;
+  const nextD = new Date(curM.year, curM.monthIndex + 1, 1);
   const nextId = `p${nextD.getFullYear()}${String(nextD.getMonth() + 1).padStart(2, '0')}`;
 
   // ------------------------------------------------------------------ performances
@@ -112,9 +119,12 @@ export default function Dashboard() {
     const next = plans.find((p) => p.id === nextId);
     const b = next?.brief;
     const emptyBrief = !b || (!(b.topics ?? []).length && !b.recos && !b.avoid);
-    if ((!next || next.status === 'brouillon') && emptyBrief && settings?.auto_strategy && now.getDate() <= day) {
-      t.push({ id: 'brief', level: day - now.getDate() <= 5 ? 'urgent' : 'normal', href: `/strategie/${nextId}`, cta: 'Écrire',
-        label: <>Écrire le brief de <b>{MOIS[nextD.getMonth()].toLowerCase()}</b></>, detail: `La stratégie se lance toute seule le ${day} ${MOIS[now.getMonth()].toLowerCase()}.` });
+    // La stratégie de « nextId » part toute seule le jour réglé du mois « curId ».
+    const launchAt = new Date(curM.year, curM.monthIndex, day, 8);
+    const daysLeft = (launchAt.getTime() - now.getTime()) / 86_400_000;
+    if ((!next || next.status === 'brouillon') && emptyBrief && settings?.auto_strategy && daysLeft > 0) {
+      t.push({ id: 'brief', level: daysLeft <= 5 ? 'urgent' : 'normal', href: `/strategie/${nextId}`, cta: 'Écrire',
+        label: <>Écrire le brief de <b>{MOIS[nextD.getMonth()].toLowerCase()}</b></>, detail: `La stratégie se lance toute seule le ${day} ${MOIS[curM.monthIndex].toLowerCase()}${curM.year !== now.getFullYear() ? ` ${curM.year}` : ''}.` });
     }
     for (const p of plans) {
       const props = proposals.filter((x) => x.plan_id === p.id);

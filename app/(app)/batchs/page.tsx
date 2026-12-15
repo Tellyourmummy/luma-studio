@@ -5,12 +5,18 @@ import { useState } from 'react';
 import { Bar, Kpi, Status } from '@/components/ui';
 import { DeleteBatchDialog } from '@/components/DeleteBatch';
 import { useLive } from '@/lib/hooks';
-import type { Batch } from '@/lib/types';
+import type { Batch, Settings } from '@/lib/types';
+import { inCalendar, monthFromId, startOf } from '@/lib/constants';
 
 export default function Batches() {
   const router = useRouter();
-  const { rows: batches } = useLive<Batch>('batches', { order: 'created_at', ascending: false });
+  const { rows: all } = useLive<Batch>('batches', { order: 'created_at', ascending: false });
+  const { rows: settingsRows } = useLive<Settings>('settings');
   const [del, setDel] = useState<Batch | null>(null);
+  const [archives, setArchives] = useState(false);
+  // Les batchs des mois antérieurs au début du calendrier sont rangés dans « Archives ».
+  const old = all.filter((b) => !inCalendar(b.plan_id || b.month, settingsRows[0]));
+  const batches = archives ? old : all.filter((b) => !old.includes(b));
   return (
     <>
       <Bar crumb="Produire" title="Batchs">
@@ -22,6 +28,13 @@ export default function Batches() {
           <Kpi n={batches.reduce((a, b) => a + (b.item_count || 0), 0)} label="contenus" />
           <Kpi n={batches.filter((b) => b.status === 'demande' || b.status === 'en_cours').length} label="en génération" />
         </div>
+        {old.length > 0 && (
+          <p className="note" style={{ margin: 0 }}>
+            {archives
+              ? <>Archives : batchs d’avant {monthFromId(startOf(settingsRows[0]))?.month.toLowerCase()}. <button type="button" className="linkbtn" onClick={() => setArchives(false)}>Revenir aux batchs en cours</button></>
+              : <><button type="button" className="linkbtn" onClick={() => setArchives(true)}>Voir les archives ({old.length})</button> · batchs d’avant {monthFromId(startOf(settingsRows[0]))?.month.toLowerCase()}, masqués partout ailleurs.</>}
+          </p>
+        )}
         {batches.length > 0 && (
           <section className="panel"><div className="scroll"><table>
             <thead><tr><th>Batch</th><th>Mois</th><th>Source</th><th>Contenus</th><th>Créé le</th><th>Statut</th><th style={{ width: 60 }}><span className="hide">Actions</span></th></tr></thead>
@@ -34,7 +47,7 @@ export default function Batches() {
             ))}</tbody>
           </table></div></section>
         )}
-        {batches.length === 0 && (
+        {batches.length === 0 && !archives && (
           <div className="drop">
             <b>Aucun batch pour l’instant</b>
             <span className="note">Les batchs naissent d’une stratégie : retiens des propositions dans un mois, puis « Lancer la production ».</span>

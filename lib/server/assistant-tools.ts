@@ -210,7 +210,7 @@ export async function runTool(ctx: Ctx, name: string, input: Json): Promise<unkn
   switch (name) {
     case 'vue_ensemble': {
       const [settings, plans, props, batches, items, runs, members] = await Promise.all([
-        db.from('settings').select('volumes,default_rhythm,auto_strategy,auto_strategy_day').eq('id', 1).maybeSingle(),
+        db.from('settings').select('*').eq('id', 1).maybeSingle(),
         db.from('plans').select('id,month,name,status,error,brief,batch_id,summary').order('id'),
         db.from('proposals').select('plan_id,network,status,item_id'),
         db.from('batches').select('id,name,month,plan_id,status,item_count,created_at').order('created_at', { ascending: false }),
@@ -218,6 +218,14 @@ export async function runTool(ctx: Ctx, name: string, input: Json): Promise<unkn
         db.from('runs').select('kind,mode,targets,status,source,error,created_at').order('created_at', { ascending: false }).limit(12),
         db.from('profiles').select('full_name,email'),
       ]);
+      // Début du calendrier : les mois d'avant sont masqués dans le studio, l'assistant les ignore aussi.
+      const start = ((must(settings) as { start_month?: string } | null)?.start_month) || 'p202701';
+      const monthOk = (m?: string | null, planId?: string | null) => {
+        if (planId) return planId >= start;
+        const mm = /^(\S+)\s+(\d{4})$/.exec(String(m ?? ''));
+        const i = mm ? MOIS.findIndex((x) => x.toLowerCase() === mm[1].toLowerCase()) : -1;
+        return i < 0 || `p${mm![2]}${String(i + 1).padStart(2, '0')}` >= start;
+      };
       const pc: Record<string, Json> = {};
       for (const x of must(props) ?? []) {
         const c = (pc[x.plan_id] ??= { total: 0, retenues: 0, ecartees: 0, en_production: 0, par_reseau: {} as Record<string, number> }) as Json & { par_reseau: Record<string, number> };
@@ -231,14 +239,15 @@ export async function runTool(ctx: Ctx, name: string, input: Json): Promise<unkn
       for (const x of must(items) ?? []) { const c = (ic[x.batch_id] ??= {}); c[x.status] = (c[x.status] ?? 0) + 1; }
       return {
         aujourdhui: new Date().toISOString().slice(0, 10),
-        reglages: must(settings),
-        mois: (must(plans) ?? []).map((p) => {
+        reglages: (({ buffer: _b, ...r }) => r)((must(settings) ?? {}) as Json),
+        debut_calendrier: start,
+        mois: (must(plans) ?? []).filter((p) => p.id >= start).map((p) => {
           const b = (p.brief ?? {}) as Partial<Brief>;
           return { id: p.id, mois: p.month, nom: p.name, statut: p.status, erreur: p.error, angle: cut(p.summary, 220), batch_id: p.batch_id,
             brief: { sujets: (b.topics ?? []).length, rythme: b.rhythm, reseaux: b.networks, recos: !!b.recos, a_eviter: !!b.avoid },
             propositions: pc[p.id] ?? { total: 0 } };
         }),
-        batchs: (must(batches) ?? []).map((b) => ({ ...b, contenus_par_statut: ic[b.id] ?? {} })),
+        batchs: (must(batches) ?? []).filter((b) => monthOk(b.month, b.plan_id)).map((b) => ({ ...b, contenus_par_statut: ic[b.id] ?? {} })),
         derniers_lancements: must(runs),
         membres: (must(members) ?? []).map((m) => m.full_name || m.email),
       };

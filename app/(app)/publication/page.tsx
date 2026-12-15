@@ -8,7 +8,7 @@ import { slideImage } from '@/components/media';
 import { fmtAgo } from '@/components/BufferSettings';
 import { useLive, useSignedUrls } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
-import { fmtDate, monthFromId, type Network } from '@/lib/constants';
+import { firstMonthId, fmtDate, monthFromId, startOf, type Network } from '@/lib/constants';
 import type { BufferPostRow, Item, Plan, Proposal, Settings } from '@/lib/types';
 
 type Row = { key: string; date: string | null; time: string | null; network: Network; type: string; format: string; hook: string | null; item?: Item; proposal?: Proposal };
@@ -17,7 +17,6 @@ type Issue = { code: string; label: string } | null;
 const BUF_LABEL: Record<string, string> = { en_cours: 'Envoi…', planifie: 'Planifié', publie: 'Publié', erreur: 'Erreur Buffer' };
 const isVideo = (t: string) => t === 'reel' || t === 'video';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const curMonthId = () => { const d = new Date(); return `p${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`; };
 
 function issueOf(r: Row, channels: Partial<Record<Network, string>>): Issue {
   const i = r.item;
@@ -43,7 +42,10 @@ function PublicationPage() {
   const channels = cfg.channels ?? {};
   const configured = !!cfg.organization_id && Object.values(channels).some(Boolean);
 
-  const monthId = params.get('mois') || plans.find((p) => p.id >= curMonthId() && ['converti', 'proposition'].includes(p.status))?.id || curMonthId();
+  const first = firstMonthId(settingsRows[0]);
+  const start = startOf(settingsRows[0]);
+  const asked = params.get('mois');
+  const monthId = (asked && asked >= start ? asked : null) || plans.find((p) => p.id >= first && ['converti', 'proposition'].includes(p.status))?.id || first;
   const month = monthFromId(monthId)?.month ?? '';
   const { rows: items } = useLive<Item>('items', { eq: ['month', month], enabled: !!month });
   const { rows: proposals } = useLive<Proposal>('proposals', { eq: ['plan_id', monthId] });
@@ -138,10 +140,10 @@ function PublicationPage() {
   }
 
   const months = useMemo(() => {
-    const ids = new Set(plans.filter((p) => p.status === 'converti' || p.batch_id).map((p) => p.id));
+    const ids = new Set(plans.filter((p) => p.id >= start && (p.status === 'converti' || p.batch_id)).map((p) => p.id));
     ids.add(monthId);
     return [...ids].sort();
-  }, [plans, monthId]);
+  }, [plans, monthId, start]);
 
   return (
     <>

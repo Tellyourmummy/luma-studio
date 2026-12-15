@@ -87,6 +87,27 @@ export const ST: Record<string, string> = {
 export const PRIO: Record<string, string> = { incontournable: 'Incontournable', souhaite: 'Souhaité' };
 
 export const planId = (y: number, m: number) => `p${y}${String(m + 1).padStart(2, '0')}`;
+/** « Février 2027 » → « p202702 » (null si le libellé n'est pas un mois). */
+export function monthIdFromLabel(label?: string | null) {
+  const m = /^(\S+)\s+(\d{4})$/.exec(String(label ?? '').trim());
+  if (!m) return null;
+  const i = MOIS.findIndex((x) => x.toLowerCase() === m[1].toLowerCase());
+  return i < 0 ? null : planId(+m[2], i);
+}
+/** Premier mois affiché par le studio (réglage « Début du calendrier », janvier 2027 par défaut). */
+export const DEFAULT_START = 'p202701';
+export const startOf = (s?: { start_month?: string | null } | null) => (s?.start_month && /^p\d{6}$/.test(s.start_month) ? s.start_month : DEFAULT_START);
+/** Mois courant, ou le début du calendrier s'il est plus tard. */
+export function firstMonthId(s?: { start_month?: string | null } | null, now = new Date()) {
+  const cur = planId(now.getFullYear(), now.getMonth());
+  const st = startOf(s);
+  return cur > st ? cur : st;
+}
+/** Vrai si le mois (id « p… » ou libellé « Février 2027 ») est au début du calendrier ou après. Inconnu = affiché. */
+export function inCalendar(month: string | null | undefined, s?: { start_month?: string | null } | null) {
+  const id = /^p\d{6}$/.test(month ?? '') ? month! : monthIdFromLabel(month);
+  return !id || id >= startOf(s);
+}
 export function monthFromId(id: string) {
   const m = /^p(\d{4})(\d{2})$/.exec(id || '');
   if (!m) return null;
