@@ -82,6 +82,9 @@ Zones interdites story : 0–250 px en haut, 1580–1920 px en bas. Arthur ajout
 Voir `references/exemple-recit.md` (carrousel « Il me laisse en vu », V2 en 5 slides, validée).
 
 
+## Facebook
+Mêmes formats et recettes qu'Instagram : posts et carrousels (multi-photos) en `format:'post'` 1080 × 1350, stories et reels en `format:'story'` 1080 × 1920. Une créa Facebook n'est pas une copie de celle d'Instagram du même jour : reprends la recette mais change l'accroche et l'ordre des slides. Textes des visuels un peu plus explicites (public plus large et plus âgé), dernière slide qui invite à commenter.
+
 ## TikTok (1080 × 1920, `format:'tiktok'`)
 Mêmes recettes que les stories (S01–S05, CUSTOM), 3 à 5 scènes. **Zones sûres** (interface TikTok) : rien d'important au-dessus de y = 150, sous y = 1500, ni à droite de x = 940. lumaBuild renvoie des `warnings` si un bloc en sort : corrige avant d'exporter. Accroche lisible dès la 1re scène ; formats memes bienvenus en structure (POV, attentes/réalité, fausse conversation avec le bloc `bubble`), jamais d'images de memes. Pas de flèche swipe, logo petit ou absent.
 

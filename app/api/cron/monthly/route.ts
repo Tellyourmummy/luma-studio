@@ -40,7 +40,7 @@ export async function GET(request: Request) {
     await db.from('plans').insert({
       id, year: next.getFullYear(), month_index: next.getMonth(), month: `${MOIS[next.getMonth()]} ${next.getFullYear()}`,
       name: `Stratégie ${MOIS[next.getMonth()]} ${next.getFullYear()}`, status: 'en_preparation', requested_at: now,
-      brief: { topics: [], recos: '', avoid: '', rhythm: settings.default_rhythm, networks: ['instagram', 'tiktok', 'pinterest'] },
+      brief: { topics: [], recos: '', avoid: '', rhythm: settings.default_rhythm, networks: settings.networks?.length ? settings.networks : ['instagram', 'tiktok', 'pinterest'] },
     });
   } else {
     await db.from('plans').update({ status: 'en_preparation', requested_at: now, error: null }).eq('id', id);

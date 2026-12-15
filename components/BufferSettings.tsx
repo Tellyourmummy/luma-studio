@@ -7,7 +7,7 @@ import type { BufferCfg } from '@/lib/types';
 
 type Channel = { id: string; name: string; service: string; displayName: string | null; avatar: string; isQueuePaused: boolean; boards?: { serviceId: string; name: string }[] };
 type Setup = { configured: boolean; email?: string; organizations?: { id: string; name: string }[]; organization_id?: string | null; channels?: Channel[] };
-const NETS: Network[] = ['instagram', 'tiktok', 'pinterest'];
+const NETS: Network[] = ['instagram', 'facebook', 'tiktok', 'pinterest'];
 
 export function fmtAgo(iso?: string | null) {
   if (!iso) return 'jamais';
@@ -115,7 +115,7 @@ export default function BufferSettings() {
                         <option value="">Ne pas publier sur ce réseau</option>
                         {list.map((c) => <option key={c.id} value={c.id}>{c.displayName || c.name}{c.isQueuePaused ? ' (file en pause)' : ''}</option>)}
                       </select>
-                    ) : <span className="note">Aucun compte {n} dans cette organisation Buffer.</span>}
+                    ) : <span className="note">{n === 'facebook' ? 'Aucune page Facebook dans cette organisation Buffer (à connecter dans Buffer quand l’offre le permettra).' : `Aucun compte ${n} dans cette organisation Buffer.`}</span>}
                     {cur?.avatar && <img src={cur.avatar} alt="" width={28} height={28} style={{ borderRadius: '50%' }} />}
                   </div>
                 );

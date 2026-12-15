@@ -4,7 +4,7 @@ import { aggregates, posts } from './buffer';
 import { readCfg } from './publish';
 
 const DAY = 86_400_000;
-type Net = 'instagram' | 'tiktok' | 'pinterest';
+type Net = 'instagram' | 'facebook' | 'tiktok' | 'pinterest';
 
 /** Rafraîchit les posts Buffer (60 j avant / 60 j après) et les statistiques 30 j vs 30 j précédents. */
 export async function syncBuffer(db: SupabaseClient, opts: { force?: boolean } = {}) {

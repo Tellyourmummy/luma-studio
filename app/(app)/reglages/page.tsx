@@ -6,13 +6,13 @@ import SlackSettings from '@/components/SlackSettings';
 import BufferSettings from '@/components/BufferSettings';
 import { useLive } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
-import { DEFAULT_VOLUMES, IG_KINDS, KIND, MOIS, NET, RHYTHMS, isHttps, type Network, type Rhythm, type Volumes } from '@/lib/constants';
+import { DEFAULT_NETWORKS, DEFAULT_VOLUMES, IG_KINDS, KIND, MOIS, NET, NETWORKS, RHYTHMS, isHttps, type Network, type Rhythm, type Volumes } from '@/lib/constants';
 import type { Settings } from '@/lib/types';
 
 type IgKey = 'post' | 'carrousel' | 'story' | 'reel';
 const WEEKS = 4.33;
 const perWeek = (n: number) => (n / WEEKS).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-const SECTIONS = [['volumes', 'Volumes mensuels'], ['auto', 'Stratégie automatique'], ['buffer', 'Buffer'], ['slack', 'Alertes Slack'], ['figma', 'Figma'], ['reprise', 'Reprise des données']] as const;
+const SECTIONS = [['reseaux', 'Réseaux'], ['volumes', 'Volumes mensuels'], ['auto', 'Stratégie automatique'], ['buffer', 'Buffer'], ['slack', 'Alertes Slack'], ['figma', 'Figma'], ['reprise', 'Reprise des données']] as const;
 
 function Stepper({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   const set = (v: number) => onChange(Math.max(0, Math.min(200, Math.round(v) || 0)));
@@ -42,6 +42,7 @@ export default function Reglages() {
   const [auto, setAuto] = useState(true);
   const [day, setDay] = useState(15);
   const [figma, setFigma] = useState('');
+  const [nets, setNets] = useState<Network[]>(DEFAULT_NETWORKS);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [edit, setEdit] = useState<Rhythm>('standard');
@@ -49,6 +50,7 @@ export default function Reglages() {
   function load(x: Settings) {
     setVol({ ...DEFAULT_VOLUMES, ...x.volumes });
     setDef(x.default_rhythm); setAuto(x.auto_strategy); setDay(x.auto_strategy_day); setFigma(x.figma_file_key ?? '');
+    setNets(x.networks?.length ? x.networks : DEFAULT_NETWORKS);
   }
   useEffect(() => { if (s && !dirty) { load(s); setEdit(s.default_rhythm); } }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -58,22 +60,25 @@ export default function Reglages() {
   }, [dirty]);
 
   const touch = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setDirty(true); };
-  const setIg = (k: IgKey, v: number) => { setVol((x) => ({ ...x, instagram: { ...x.instagram, [edit]: { ...x.instagram[edit], [k]: v } } })); setDirty(true); };
+  type KN = 'instagram' | 'facebook';
+  const setKind = (n: KN, k: IgKey, v: number) => { setVol((x) => ({ ...x, [n]: { ...x[n], [edit]: { ...x[n][edit], [k]: v } } })); setDirty(true); };
   const setNet = (n: 'tiktok' | 'pinterest', v: number) => { setVol((x) => ({ ...x, [n]: { ...x[n], [edit]: v } })); setDirty(true); };
-  const igTotal = (r: Rhythm) => IG_KINDS.reduce((a, k) => a + vol.instagram[r][k as IgKey], 0);
-  const total = (r: Rhythm) => igTotal(r) + vol.tiktok[r] + vol.pinterest[r];
+  const kindTotal = (n: KN, r: Rhythm) => IG_KINDS.reduce((a, k) => a + vol[n][r][k as IgKey], 0);
+  const netTotal = (n: Network, r: Rhythm) => (n === 'instagram' || n === 'facebook' ? kindTotal(n, r) : vol[n][r]);
+  const total = (r: Rhythm) => nets.reduce((a, n) => a + netTotal(n, r), 0);
+  const ordered = NETWORKS.map((n) => n.id).filter((n) => nets.includes(n));
   const next = useMemo(() => nextRun(day), [day]);
 
   async function save() {
     setSaving(true);
     const { data: u } = await supabase().auth.getUser();
-    const { error } = await supabase().from('settings').update({ volumes: vol, default_rhythm: def, auto_strategy: auto, auto_strategy_day: day, figma_file_key: figma.trim() || null, updated_by: u.user?.id }).eq('id', 1);
+    const { error } = await supabase().from('settings').update({ volumes: vol, default_rhythm: def, auto_strategy: auto, auto_strategy_day: day, figma_file_key: figma.trim() || null, networks: ordered, updated_by: u.user?.id }).eq('id', 1);
     setSaving(false);
-    if (error) toast('Enregistrement impossible : ' + error.message);
+    if (error) toast(/networks/.test(error.message) ? 'Lance d’abord la migration 0005_facebook.sql dans Supabase.' : 'Enregistrement impossible : ' + error.message);
     else { setDirty(false); toast('Réglages enregistrés.'); }
   }
 
-  const netCard = (n: Network, children: React.ReactNode, sub: number, unit: string) => (
+  const netCard = (n: Network, children: React.ReactNode, sub: number, unit: string) => nets.includes(n) && (
     <article className="netcard" style={{ ['--nc' as string]: NET[n].color }}>
       <header><NetTag n={n} /><span className="note">{NET[n].hint}</span></header>
       <div className="rows">{children}</div>
@@ -97,6 +102,21 @@ export default function Reglages() {
         <div className="sbody">
           {loading ? <p className="note">Chargement…</p> : !s && <div className="errbox">Réglages introuvables : la migration SQL n’a pas été lancée sur Supabase.</div>}
 
+          <section className="panel" id="reseaux">
+            <div className="ptitle"><h2>Réseaux actifs</h2><span className="note">Réseaux proposés par défaut dans les nouveaux briefs et dans la stratégie automatique. Chaque brief peut encore cocher ou décocher un réseau.</span></div>
+            <div className="pbody netpick">
+              {NETWORKS.map((n) => (
+                <label key={n.id} className="switch">
+                  <input type="checkbox" role="switch" checked={nets.includes(n.id)} disabled={nets.length === 1 && nets.includes(n.id)}
+                    onChange={(e) => { setNets((x) => (e.target.checked ? [...x, n.id] : x.filter((y) => y !== n.id))); setDirty(true); }} />
+                  <span className="track" aria-hidden="true"><span /></span>
+                  <span className="net" style={{ ['--nc' as string]: n.color }}>{n.label}</span>
+                  <span className="note">{n.hint}{n.id === 'facebook' ? ' · nécessite une page Facebook connectée dans Buffer' : ''}</span>
+                </label>
+              ))}
+            </div>
+          </section>
+
           <section className="panel" id="volumes">
             <div className="ptitle"><h2>Volumes mensuels</h2><span className="note">Nombre de contenus que Claude propose chaque mois, selon le rythme choisi dans le brief du mois.</span></div>
             <div className="pbody" style={{ display: 'grid', gap: 18 }}>
@@ -105,7 +125,7 @@ export default function Reglages() {
                   <button key={r.id} type="button" className={`rcard ${edit === r.id ? 'on' : ''}`} aria-pressed={edit === r.id} onClick={() => setEdit(r.id)}>
                     <span className="rl">{r.label}{def === r.id && <span className="chip">par défaut</span>}</span>
                     <b>{total(r.id)}</b><span className="note">contenus / mois · ≈ {perWeek(total(r.id))} par semaine</span>
-                    <span className="note">Instagram {igTotal(r.id)} · TikTok {vol.tiktok[r.id]} · Pinterest {vol.pinterest[r.id]}</span>
+                    <span className="note">{ordered.map((n) => `${NET[n].label} ${netTotal(n, r.id)}`).join(' · ')}</span>
                   </button>
                 ))}
               </div>
@@ -114,12 +134,12 @@ export default function Reglages() {
                 {def !== edit && <button type="button" className="sm" onClick={() => touch(setDef)(edit)}>En faire le rythme par défaut</button>}
               </div>
               <div className="netcards">
-                {netCard('instagram', <>
-                  {row('post', vol.instagram[edit].post, (v) => setIg('post', v))}
-                  {row('carrousel', vol.instagram[edit].carrousel, (v) => setIg('carrousel', v))}
-                  {row('story', vol.instagram[edit].story, (v) => setIg('story', v), '(3 écrans)')}
-                  {row('reel', vol.instagram[edit].reel, (v) => setIg('reel', v))}
-                </>, igTotal(edit), 'contenus')}
+                {(['instagram', 'facebook'] as KN[]).map((n) => netCard(n, <>
+                  {row('post', vol[n][edit].post, (v) => setKind(n, 'post', v))}
+                  {row('carrousel', vol[n][edit].carrousel, (v) => setKind(n, 'carrousel', v), n === 'facebook' ? '(album)' : undefined)}
+                  {row('story', vol[n][edit].story, (v) => setKind(n, 'story', v), '(3 écrans)')}
+                  {row('reel', vol[n][edit].reel, (v) => setKind(n, 'reel', v))}
+                </>, kindTotal(n, edit), 'contenus'))}
                 {netCard('tiktok', row('video', vol.tiktok[edit], (v) => setNet('tiktok', v)), vol.tiktok[edit], 'vidéos')}
                 {netCard('pinterest', row('pin', vol.pinterest[edit], (v) => setNet('pinterest', v)), vol.pinterest[edit], 'épingles')}
               </div>

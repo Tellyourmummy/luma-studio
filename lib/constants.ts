@@ -3,13 +3,14 @@
 export const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 export const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 
-export type Network = 'instagram' | 'tiktok' | 'pinterest';
+export type Network = 'instagram' | 'facebook' | 'tiktok' | 'pinterest';
 export type ItemType = 'post' | 'story' | 'reel' | 'video' | 'pin';
 export type Format = 'seul' | 'carrousel';
 export type Rhythm = 'leger' | 'standard' | 'intense';
 
 export const NETWORKS: { id: Network; label: string; color: string; hint: string }[] = [
   { id: 'instagram', label: 'Instagram', color: '#C8577A', hint: 'Posts 4:5, carrousels, stories et reels 9:16' },
+  { id: 'facebook', label: 'Facebook', color: '#3A63B0', hint: 'Posts 4:5, multi-photos, stories et reels 9:16' },
   { id: 'tiktok', label: 'TikTok', color: '#1F1F1F', hint: 'Vidéos verticales 9:16 uniquement' },
   { id: 'pinterest', label: 'Pinterest', color: '#C8232C', hint: 'Épingles image 2:3 uniquement' },
 ];
@@ -26,6 +27,12 @@ export const KIND: Record<Kind, { label: string; color: string; network: Network
   pin: { label: 'Épingle', color: '#C8232C', network: 'pinterest', size: [1000, 1500] },
 };
 export const IG_KINDS: Kind[] = ['post', 'carrousel', 'story', 'reel'];
+/** Genres possibles par réseau (Facebook reprend les formats d'Instagram). */
+export const NET_KINDS: Record<Network, Kind[]> = { instagram: IG_KINDS, facebook: IG_KINDS, tiktok: ['video'], pinterest: ['pin'] };
+/** Réseaux dont le volume se règle par genre (post, carrousel, story, reel). */
+export const KINDED: Network[] = ['instagram', 'facebook'];
+/** Réseaux actifs par défaut (Facebook s'active dans Réglages quand le compte Buffer le permet). */
+export const DEFAULT_NETWORKS: Network[] = ['instagram', 'tiktok', 'pinterest'];
 
 export function kindOf(type: string, format?: string | null): Kind {
   if (type === 'post') return format === 'carrousel' ? 'carrousel' : 'post';
@@ -47,8 +54,10 @@ export const RHYTHMS: { id: Rhythm; label: string }[] = [
   { id: 'intense', label: 'Intense' },
 ];
 
+export type KindVolumes = { post: number; carrousel: number; story: number; reel: number };
 export type Volumes = {
-  instagram: Record<Rhythm, { post: number; carrousel: number; story: number; reel: number }>;
+  instagram: Record<Rhythm, KindVolumes>;
+  facebook: Record<Rhythm, KindVolumes>;
   tiktok: Record<Rhythm, number>;
   pinterest: Record<Rhythm, number>;
 };
@@ -57,6 +66,11 @@ export const DEFAULT_VOLUMES: Volumes = {
     leger: { post: 3, carrousel: 6, story: 6, reel: 5 },
     standard: { post: 5, carrousel: 9, story: 8, reel: 8 },
     intense: { post: 6, carrousel: 12, story: 12, reel: 10 },
+  },
+  facebook: {
+    leger: { post: 3, carrousel: 2, story: 0, reel: 3 },
+    standard: { post: 4, carrousel: 3, story: 2, reel: 4 },
+    intense: { post: 6, carrousel: 4, story: 4, reel: 6 },
   },
   tiktok: { leger: 8, standard: 12, intense: 20 },
   pinterest: { leger: 8, standard: 12, intense: 20 },

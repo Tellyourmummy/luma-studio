@@ -1,6 +1,6 @@
 ---
 name: luma-social-creator
-description: Crée dans Figma des posts, carrousels, stories et reels Instagram, des vidéos TikTok et des épingles Pinterest à la charte Luma à partir de briefs (texte de publication), en rédigeant les textes des visuels, en générant les photos et en les injectant ; prépare aussi la stratégie éditoriale mensuelle (tendances, rythme, propositions datées) pour Luma Studio. À utiliser dès qu'Arthur donne un ou plusieurs briefs de posts/stories Luma, demande "les posts du mois" ou une stratégie de publication, veut modifier une créa Luma existante, ou quand Luma Studio envoie un batch ou une stratégie à préparer.
+description: Crée dans Figma des posts, carrousels, stories et reels Instagram et Facebook, des vidéos TikTok et des épingles Pinterest à la charte Luma à partir de briefs (texte de publication), en rédigeant les textes des visuels, en générant les photos et en les injectant ; prépare aussi la stratégie éditoriale mensuelle (tendances, rythme, propositions datées) pour Luma Studio. À utiliser dès qu'Arthur donne un ou plusieurs briefs de posts/stories Luma, demande "les posts du mois" ou une stratégie de publication, veut modifier une créa Luma existante, ou quand Luma Studio envoie un batch ou une stratégie à préparer.
 ---
 
 # Luma — Créateur de posts & stories

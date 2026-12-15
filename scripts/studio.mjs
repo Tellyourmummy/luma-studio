@@ -103,10 +103,10 @@ switch (cmd) {
       // PostgREST exige les mêmes clés sur chaque ligne d'un envoi groupé : on complète avec null.
       const r = { id: pid, plan_id: id, idx: n, origin: 'claude', status: 'proposee', ...Object.fromEntries(PROP_FIELDS.map((k) => [k, null])), ...pick(p, PROP_FIELDS) };
       if (!r.format) r.format = 'seul';
-      if (!['instagram', 'tiktok', 'pinterest'].includes(r.network)) fail(`Réseau invalide pour « ${r.hook} »`);
+      if (!['instagram', 'facebook', 'tiktok', 'pinterest'].includes(r.network)) fail(`Réseau invalide pour « ${r.hook} »`);
       if (r.network === 'tiktok') { r.type = 'video'; r.format = 'seul'; }
       if (r.network === 'pinterest') { r.type = 'pin'; r.format = 'seul'; }
-      if (r.network === 'instagram' && !['post', 'story', 'reel'].includes(r.type)) fail(`Type Instagram invalide pour « ${r.hook} »`);
+      if ((r.network === 'instagram' || r.network === 'facebook') && !['post', 'story', 'reel'].includes(r.type)) fail(`Type ${r.network} invalide pour « ${r.hook} »`);
       if (r.type === 'story') r.format = 'carrousel';
       if (r.type === 'reel') r.format = 'seul';
       return r;

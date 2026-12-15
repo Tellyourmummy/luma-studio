@@ -1,6 +1,6 @@
 # Luma Studio
 
-Back-office des réseaux sociaux de Luma : stratégie mensuelle (Instagram, TikTok, Pinterest), production des visuels dans Figma par Claude, aperçus animés et export MP4.
+Back-office des réseaux sociaux de Luma : stratégie mensuelle (Instagram, Facebook, TikTok, Pinterest), production des visuels dans Figma par Claude, aperçus animés et export MP4.
 
 - **Vercel** héberge l'application (Next.js).
 - **Supabase** gère les comptes (sur invitation), la base de données et le stockage des visuels.
@@ -69,6 +69,13 @@ Ajoute `ROUTINE_PROD_URL` (la Fire URL) et `ROUTINE_PROD_TOKEN` (le jeton), puis
 ### 6. Premier test
 Ouvre un mois dans **Stratégie**, écris un brief court et clique **Lancer la proposition**. Le suivi du lancement est sur claude.ai/code/routines (chaque lancement = une session).
 
+## Facebook
+1. Supabase → **SQL Editor** → colle `supabase/migrations/0005_facebook.sql` → **Run** (réseau autorisé, volumes Facebook par défaut, réglage « Réseaux actifs », libellés Slack).
+2. Tant que la page Facebook n'est pas connectée dans Buffer, laisse Facebook désactivé dans **Réglages → Réseaux actifs** (un brief peut quand même le cocher).
+3. Quand l'offre Buffer le permet : connecte la page Facebook dans Buffer, puis **Réglages → Buffer** → choisis-la pour Facebook → **Enregistrer les comptes**, et active Facebook dans **Réseaux actifs**.
+
+Facebook reprend les formats d'Instagram : post, carrousel (publié en album multi-photos), story (un post par écran) et reel. Volumes réglables par genre comme pour Instagram.
+
 ## Buffer et tableau de bord
 1. Supabase → **SQL Editor** → colle `supabase/migrations/0004_buffer.sql` → **Run**.
 2. Vercel → **Settings → Environment Variables** → `BUFFER_API_KEY` = la clé personnelle Buffer (Production + Preview) → **Redeploy**.
@@ -93,12 +100,12 @@ L'assistant lit tout le studio (mois, propositions, batchs, lancements, réglage
 Les alertes partent de la base dès qu'un statut change (stratégie prête / mise à jour / en échec, lancement automatique du mois suivant, design terminé / partiel / en échec), avec un bouton vers la bonne page du studio. L'adresse du webhook reste côté serveur (table `slack_config`, illisible depuis le navigateur).
 
 ## Ce que fait l'app (lot 1)
-- **Stratégie** : vue d'ensemble sur 12 mois, sélection de plusieurs mois et lancement. Par mois : brief (sujets imposés par réseau et date, recommandations, à éviter, rythme, réseaux), trois calendriers (Instagram, TikTok, Pinterest), liste, tendances, ajouts à la main, mise à jour ou relance complète (« Tout refaire »), puis création du batch de production.
+- **Stratégie** : vue d'ensemble sur 12 mois, sélection de plusieurs mois et lancement. Par mois : brief (sujets imposés par réseau et date, recommandations, à éviter, rythme, réseaux), un calendrier par réseau coché (Instagram, Facebook, TikTok, Pinterest), liste, tendances, ajouts à la main, mise à jour ou relance complète (« Tout refaire »), puis création du batch de production.
 - **Batchs** : créés depuis une stratégie (« Lancer la production »), grille ou liste, filtres par réseau, aperçus animés, ZIP des images par réseau, studio vidéo MP4, demandes de modification.
 - **Réglages** : volumes mensuels par réseau et par rythme (et par type pour Instagram), stratégie automatique (le 15 par défaut, pour le mois suivant), alertes Slack, clé Figma, reprise des données.
 - **Équipe** : création des comptes (e-mail et mot de passe provisoire), nouveau mot de passe, retrait d'accès ; pas de rôles. **Mon compte** : changer son mot de passe.
 
-Formats : Instagram post et carrousel 1080×1350, story et reel 1080×1920 ; TikTok vidéo 1080×1920 ; Pinterest épingle 1000×1500.
+Formats : Instagram et Facebook post et carrousel (album Facebook) 1080×1350, story et reel 1080×1920 ; TikTok vidéo 1080×1920 ; Pinterest épingle 1000×1500.
 
 ## Prochains lots
 - **Lot 3, recommandations et versions** : formulaire de demande d'évolution, routine « Évolutions » qui code la demande sur une branche, version de test Vercel à valider, historique et retour arrière.
