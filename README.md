@@ -71,7 +71,7 @@ Ouvre un mois dans **Stratégie**, écris un brief court et clique **Lancer la p
 
 ## Ce que fait l'app (lot 1)
 - **Stratégie** : vue d'ensemble sur 12 mois, sélection de plusieurs mois et lancement. Par mois : brief (sujets imposés par réseau et date, recommandations, à éviter, rythme, réseaux), trois calendriers (Instagram, TikTok, Pinterest), liste, tendances, ajouts à la main, mise à jour ou relance complète (« Tout refaire »), puis création du batch de production.
-- **Batchs** : import Excel/CSV (colonnes Réseau, Type, Format, Légende, Mois, Date, Heure, Consignes), grille ou liste, filtres par réseau, aperçus animés, ZIP des images par réseau, studio vidéo MP4, demandes de modification.
+- **Batchs** : créés depuis une stratégie (« Lancer la production »), grille ou liste, filtres par réseau, aperçus animés, ZIP des images par réseau, studio vidéo MP4, demandes de modification.
 - **Réglages** : volumes mensuels par réseau et par rythme (et par type pour Instagram), stratégie automatique (le 15 par défaut, pour le mois suivant), clé Figma, reprise des données.
 - **Équipe** : création des comptes (e-mail et mot de passe provisoire), nouveau mot de passe, retrait d'accès ; pas de rôles. **Mon compte** : changer son mot de passe.
 
