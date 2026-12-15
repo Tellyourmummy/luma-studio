@@ -28,7 +28,7 @@ export function DeleteBatchDialog({ batch, onClose, onDone, noSummary }: { batch
 
   if (done) {
     return (
-      <Dialog title={<>Batch <em className="s">supprimé</em></>} narrow onClose={() => { onClose(); onDone?.(); }}>
+      <Dialog title={<>Batch supprimé</>} narrow onClose={() => { onClose(); onDone?.(); }}>
         <p style={{ margin: 0 }}>{done.freed} contenu(s) retenu(s) de la stratégie sont de nouveau disponibles. Tu peux relancer un batch de production depuis la page du mois.</p>
         <div className="acts">
           <Link className="btn dark" href={`/strategie/${batch.plan_id}`} onClick={onClose}>Ouvrir la stratégie du mois</Link>
@@ -39,7 +39,7 @@ export function DeleteBatchDialog({ batch, onClose, onDone, noSummary }: { batch
   }
 
   return (
-    <Dialog title={<>Supprimer <em className="s">{batch.name}</em> ?</>} narrow onClose={onClose}>
+    <Dialog title={<>Supprimer {batch.name} ?</>} narrow onClose={onClose}>
       <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 6 }}>
         <li>Les {batch.item_count} contenus du batch, leurs visuels exportés et leurs vidéos MP4 sont supprimés du studio.</li>
         <li>Les créas restent dans Figma : supprime-les là-bas si tu n’en veux plus.</li>

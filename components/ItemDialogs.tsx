@@ -26,7 +26,7 @@ export function ItemDetail({ item: i, url, onClose, onStudio }: { item: Item; ur
     else { toast('Modification enregistrée. Lance la génération pour l’appliquer.'); onClose(); }
   }
   return (
-    <Dialog title={<>{i.hook ? <Ital text={i.hook} /> : plain(i.caption).slice(0, 60)} <em className="s">n°{i.idx}</em></>} onClose={onClose} extra={<Status s={i.status} />}>
+    <Dialog title={<>{i.hook ? <Ital text={i.hook} /> : plain(i.caption).slice(0, 60)} <span className="note" style={{ fontWeight: 400 }}>n°{i.idx}</span></>} onClose={onClose} extra={<Status s={i.status} />}>
       <div className="acts">
         <NetTag n={i.network} /><TypeTag type={i.type} format={i.format} />
         {(i.date_iso || i.time) && <span className="chip">{fmtDate(i.date_iso)}{i.time ? ` · ${i.time}` : ''}</span>}
@@ -56,7 +56,7 @@ export function ItemDetail({ item: i, url, onClose, onStudio }: { item: Item; ur
       <div><h3 style={{ fontSize: 18, marginBottom: 8 }}>{i.network === 'pinterest' ? 'Titre et description' : 'Légende'}</h3><div className="pre">{i.caption}</div>{i.notes && <p className="note">Consignes : {i.notes}</p>}</div>
       <form onSubmit={sendRevision} style={{ display: 'grid', gap: 10 }}>
         <label>Demander une modification à Claude<textarea value={rev} onChange={(e) => setRev(e.target.value)} placeholder="Ex. : couverture plus sombre, remplacer la photo de la slide 3, titre plus court…" /></label>
-        <div className="acts"><button className="dark" type="submit">Renvoyer en génération</button></div>
+        <div className="acts"><button className="pri" type="submit">Renvoyer en génération</button></div>
       </form>
     </Dialog>
   );
@@ -142,7 +142,7 @@ export function VideoStudio({ item: i, url, onClose }: { item: Item; url: Url; o
   }
 
   return (
-    <Dialog title={<>Studio vidéo <em className="s">n°{i.idx}</em></>} onClose={onClose}>
+    <Dialog title={<>Studio vidéo <span className="note" style={{ fontWeight: 400 }}>n°{i.idx}</span></>} onClose={onClose}>
       <div className="studio">
         <div className="stage"><canvas ref={cv} width={W} height={H} /></div>
         <div style={{ display: 'grid', gap: 14 }}>

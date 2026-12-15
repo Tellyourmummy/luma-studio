@@ -22,7 +22,7 @@ export function useLaunch() {
   }
 
   const dialog = manual && (
-    <Dialog title={<>Lancement <em className="s">manuel</em></>} narrow onClose={() => setManual(null)}>
+    <Dialog title={<>Lancement manuel</>} narrow onClose={() => setManual(null)}>
       <p style={{ margin: 0 }}>{manual.message} Tu peux coller cette demande dans la routine « Production » de Claude Code (bouton « Run now ») ou dans une conversation Claude qui a la skill :</p>
       <div className="genbox"><code>{manual.text}</code></div>
       <div className="acts">

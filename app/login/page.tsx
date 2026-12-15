@@ -27,7 +27,8 @@ export default function Login() {
   return (
     <main className="login">
       <div className="box">
-        <h1 style={{ fontSize: 30 }}>luma <em className="s">studio</em></h1>
+        <h1><span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 1c0 6 4.5 10 11 11-6.5 1-11 5-11 11 0-6-4.5-10-11-11C7.5 11 12 7 12 1z" fill="#FBB355" /></svg></span>Luma Studio</h1>
+        <p className="note" style={{ margin: '-8px 0 0' }}>Stratégie et production des réseaux sociaux</p>
         <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
           <label>Adresse e-mail<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label>Mot de passe<input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>

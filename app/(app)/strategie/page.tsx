@@ -45,7 +45,7 @@ export default function StrategyOverview() {
 
   return (
     <>
-      <Bar crumb="Planifier" title={<>Stratégie <em className="s">vue d’ensemble</em></>}>
+      <Bar crumb="Planifier" title="Stratégie">
         <button type="button" className="pri" disabled={!selected.length || busy} onClick={launchSelected}>
           {busy ? 'Lancement…' : `Lancer la stratégie${selected.length ? ` (${selected.length} mois)` : ''}`}
         </button>
@@ -76,7 +76,7 @@ export default function StrategyOverview() {
                     <input type="checkbox" aria-label={`Sélectionner ${m.month}`} checked={sel.has(m.id)}
                       onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(m.id); else n.delete(m.id); return n; })} />
                   )}
-                  <h3>{MOIS[m.monthIndex]} <em className="s">{m.year}</em></h3>
+                  <h3>{MOIS[m.monthIndex]} {m.year}</h3>
                   <Status s={st} />
                 </div>
                 {list.length ? (
