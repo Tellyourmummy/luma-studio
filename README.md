@@ -69,6 +69,13 @@ Ajoute `ROUTINE_PROD_URL` (la Fire URL) et `ROUTINE_PROD_TOKEN` (le jeton), puis
 ### 6. Premier test
 Ouvre un mois dans **Stratégie**, écris un brief court et clique **Lancer la proposition**. Le suivi du lancement est sur claude.ai/code/routines (chaque lancement = une session).
 
+## Assistant IA
+1. Vercel → projet → **Settings → Environment Variables** → **Add** : nom `ANTHROPIC_API_KEY`, valeur = la clé (sk-ant-…), cocher **Production** et **Preview** → **Save**.
+2. **Deployments → ⋯ → Redeploy** (la variable n'est prise en compte qu'au déploiement suivant).
+3. Dans le studio : bouton **Assistant** en haut à droite de chaque page (ou Ctrl/⌘ + J).
+
+L'assistant lit tout le studio (mois, propositions, batchs, lancements, réglages) et peut agir : modifier un brief, retenir ou écarter des propositions, en ajouter ou en modifier, lancer une stratégie, lancer ou relancer une production, demander une modification de créa. Chaque action affiche une carte « Confirmer / Annuler » avant d'être exécutée, au nom de la personne connectée. La clé reste côté serveur ; la conversation vit dans l'onglet (bouton + pour en commencer une nouvelle). Les statistiques de performance arriveront avec Buffer.
+
 ## Alertes Slack (lot 4)
 1. Supabase → **SQL Editor** → colle `supabase/migrations/0003_alertes_slack.sql` → **Run** (active l'extension `pg_net` et crée les déclencheurs).
 2. Slack : api.slack.com/apps → **Create New App** → **From scratch** → **Incoming Webhooks** (activer) → **Add New Webhook to Workspace** → channel dédié → copier l'adresse `https://hooks.slack.com/services/…`.
@@ -87,4 +94,3 @@ Formats : Instagram post et carrousel 1080×1350, story et reel 1080×1920 ; Tik
 ## Prochains lots
 - **Lot 3, recommandations et versions** : formulaire de demande d'évolution, routine « Évolutions » qui code la demande sur une branche, version de test Vercel à valider, historique et retour arrière.
 - **Buffer + dashboard** : publication via Buffer ; page d'accueil avec KPI (statistiques Buffer) et liste des actions en attente.
-- **Assistant IA** : panneau de chat accessible partout (clé API Anthropic côté serveur), synthèses, analyses et actions sur confirmation.

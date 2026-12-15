@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { CalendarDays, Layers, LogOut, Send, Settings, UserRound, Users } from 'lucide-react';
 import { ToastProvider } from './ui';
+import { AssistantProvider } from './Assistant';
 import { useLive } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
 import type { Batch, Plan } from '@/lib/types';
@@ -30,7 +31,7 @@ export default function Shell({ email, children }: { email: string; children: Re
 
   return (
     <ToastProvider>
-      <div className="app">
+      <AssistantProvider email={email}>
         <nav className="nav" aria-label="Navigation">
           <div className="brand">
             <span className="mark" aria-hidden="true">
@@ -78,7 +79,7 @@ export default function Shell({ email, children }: { email: string; children: Re
           </div>
         </nav>
         <div className="main">{children}</div>
-      </div>
+      </AssistantProvider>
     </ToastProvider>
   );
 }
