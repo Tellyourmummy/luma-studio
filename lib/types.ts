@@ -125,6 +125,7 @@ export type Settings = {
   auto_strategy_day: number;
   figma_file_key: string | null;
   networks?: Network[];
+  start_month?: string;
   buffer?: BufferCfg;
   updated_at: string;
 };

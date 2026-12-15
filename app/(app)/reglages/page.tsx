@@ -6,13 +6,13 @@ import SlackSettings from '@/components/SlackSettings';
 import BufferSettings from '@/components/BufferSettings';
 import { useLive } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
-import { DEFAULT_NETWORKS, DEFAULT_VOLUMES, IG_KINDS, KIND, MOIS, NET, NETWORKS, RHYTHMS, isHttps, type Network, type Rhythm, type Volumes } from '@/lib/constants';
+import { DEFAULT_NETWORKS, DEFAULT_START, DEFAULT_VOLUMES, monthFromId, monthsAhead, startOf, IG_KINDS, KIND, MOIS, NET, NETWORKS, RHYTHMS, isHttps, type Network, type Rhythm, type Volumes } from '@/lib/constants';
 import type { Settings } from '@/lib/types';
 
 type IgKey = 'post' | 'carrousel' | 'story' | 'reel';
 const WEEKS = 4.33;
 const perWeek = (n: number) => (n / WEEKS).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-const SECTIONS = [['reseaux', 'Réseaux'], ['volumes', 'Volumes mensuels'], ['auto', 'Stratégie automatique'], ['buffer', 'Buffer'], ['slack', 'Alertes Slack'], ['figma', 'Figma'], ['reprise', 'Reprise des données']] as const;
+const SECTIONS = [['reseaux', 'Réseaux'], ['volumes', 'Volumes mensuels'], ['auto', 'Calendrier et stratégie automatique'], ['buffer', 'Buffer'], ['slack', 'Alertes Slack'], ['figma', 'Figma'], ['reprise', 'Reprise des données']] as const;
 
 function Stepper({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   const set = (v: number) => onChange(Math.max(0, Math.min(200, Math.round(v) || 0)));
@@ -43,6 +43,7 @@ export default function Reglages() {
   const [day, setDay] = useState(15);
   const [figma, setFigma] = useState('');
   const [nets, setNets] = useState<Network[]>(DEFAULT_NETWORKS);
+  const [start, setStart] = useState(DEFAULT_START);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [edit, setEdit] = useState<Rhythm>('standard');
@@ -51,6 +52,7 @@ export default function Reglages() {
     setVol({ ...DEFAULT_VOLUMES, ...x.volumes });
     setDef(x.default_rhythm); setAuto(x.auto_strategy); setDay(x.auto_strategy_day); setFigma(x.figma_file_key ?? '');
     setNets(x.networks?.length ? x.networks : DEFAULT_NETWORKS);
+    setStart(startOf(x));
   }
   useEffect(() => { if (s && !dirty) { load(s); setEdit(s.default_rhythm); } }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -72,9 +74,9 @@ export default function Reglages() {
   async function save() {
     setSaving(true);
     const { data: u } = await supabase().auth.getUser();
-    const { error } = await supabase().from('settings').update({ volumes: vol, default_rhythm: def, auto_strategy: auto, auto_strategy_day: day, figma_file_key: figma.trim() || null, networks: ordered, updated_by: u.user?.id }).eq('id', 1);
+    const { error } = await supabase().from('settings').update({ volumes: vol, default_rhythm: def, auto_strategy: auto, auto_strategy_day: day, figma_file_key: figma.trim() || null, networks: ordered, start_month: start, updated_by: u.user?.id }).eq('id', 1);
     setSaving(false);
-    if (error) toast(/networks/.test(error.message) ? 'Lance d’abord la migration 0005_facebook.sql dans Supabase.' : 'Enregistrement impossible : ' + error.message);
+    if (error) toast(/networks/.test(error.message) ? 'Lance d’abord la migration 0005_facebook.sql dans Supabase.' : /start_month/.test(error.message) ? 'Lance d’abord la migration 0006_debut_calendrier.sql dans Supabase.' : 'Enregistrement impossible : ' + error.message);
     else { setDirty(false); toast('Réglages enregistrés.'); }
   }
 
@@ -147,8 +149,15 @@ export default function Reglages() {
           </section>
 
           <section className="panel" id="auto">
-            <div className="ptitle"><h2>Stratégie automatique</h2></div>
+            <div className="ptitle"><h2>Calendrier et stratégie automatique</h2></div>
             <div className="pbody" style={{ display: 'grid', gap: 16 }}>
+              <label style={{ maxWidth: 420 }}>Début du calendrier
+                <select value={start} onChange={(e) => touch(setStart)(e.target.value)}>
+                  {[...new Set([start, ...monthsAhead(18, new Date(new Date().getFullYear(), new Date().getMonth() - 3, 1)).map((m) => m.id)])].sort()
+                    .map((id) => <option key={id} value={id}>{monthFromId(id)?.month ?? id}</option>)}
+                </select>
+                <span className="note" style={{ fontWeight: 400 }}>Les mois d’avant sont masqués partout (stratégie, batchs, tableau de bord, à faire, publication). Rien n’est supprimé.</span>
+              </label>
               <label className="switch">
                 <input type="checkbox" role="switch" checked={auto} onChange={(e) => touch(setAuto)(e.target.checked)} />
                 <span className="track" aria-hidden="true"><span /></span>

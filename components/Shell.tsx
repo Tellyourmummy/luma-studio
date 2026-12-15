@@ -6,7 +6,8 @@ import { ToastProvider } from './ui';
 import { AssistantProvider } from './Assistant';
 import { useLive } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
-import type { Batch, Plan } from '@/lib/types';
+import type { Batch, Plan, Settings as StudioSettings } from '@/lib/types';
+import { firstMonthId, inCalendar } from '@/lib/constants';
 
 const dotColor: Record<string, string> = {
   converti: 'var(--car)', en_preparation: 'var(--info)', proposition: 'var(--ok)', erreur: 'var(--err)', brouillon: 'var(--warn)',
@@ -16,10 +17,14 @@ const dotColor: Record<string, string> = {
 export default function Shell({ email, children }: { email: string; children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { rows: plans } = useLive<Plan>('plans', { order: 'id' });
-  const { rows: batches } = useLive<Batch>('batches', { order: 'created_at', ascending: false });
+  const { rows: settingsRows } = useLive<StudioSettings>('settings');
+  const settings = settingsRows[0];
+  const { rows: allPlans } = useLive<Plan>('plans', { order: 'id' });
+  const { rows: allBatches } = useLive<Batch>('batches', { order: 'created_at', ascending: false });
+  const plans = allPlans.filter((p) => inCalendar(p.id, settings));
+  const batches = allBatches.filter((b) => inCalendar(b.plan_id || b.month, settings));
   const now = new Date();
-  const cur = `p${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const cur = firstMonthId(settings, now);
   const upcoming = plans.filter((p) => p.id >= cur).slice(0, 5);
   const here = (href: string, exact = false) => (exact ? path === href : path === href || path.startsWith(href + '/'));
   const initials = (email.split('@')[0] || '?').split(/[._-]/).map((x) => x[0]).join('').slice(0, 2).toUpperCase();

@@ -69,6 +69,9 @@ Ajoute `ROUTINE_PROD_URL` (la Fire URL) et `ROUTINE_PROD_TOKEN` (le jeton), puis
 ### 6. Premier test
 Ouvre un mois dans **Stratégie**, écris un brief court et clique **Lancer la proposition**. Le suivi du lancement est sur claude.ai/code/routines (chaque lancement = une session).
 
+## Début du calendrier
+Supabase → **SQL Editor** → colle `supabase/migrations/0006_debut_calendrier.sql` → **Run**. Le studio commence en **janvier 2027** (modifiable dans **Réglages → Calendrier et stratégie automatique**) : les mois d'avant sont masqués de la stratégie, des batchs (rangés dans « Archives »), du tableau de bord, de la liste À faire, de la publication et de l'assistant. Rien n'est supprimé.
+
 ## Facebook
 1. Supabase → **SQL Editor** → colle `supabase/migrations/0005_facebook.sql` → **Run** (réseau autorisé, volumes Facebook par défaut, réglage « Réseaux actifs », libellés Slack).
 2. Tant que la page Facebook n'est pas connectée dans Buffer, laisse Facebook désactivé dans **Réglages → Réseaux actifs** (un brief peut quand même le cocher).
