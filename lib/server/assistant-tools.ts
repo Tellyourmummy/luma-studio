@@ -52,7 +52,7 @@ export const TOOLS = [
   },
   {
     name: 'statistiques_performance',
-    description: 'Statistiques de performance des posts et des comptes (portée, engagement, abonnés…).',
+    description: 'Statistiques de performance issues de Buffer : agrégats par réseau (30 derniers jours et 30 jours précédents) et métriques de chaque post publié (vues, portée, interactions, taux d’engagement, enregistrements…), avec le format et l’accroche du contenu du studio quand il y en a un.',
     input_schema: { type: 'object', properties: { depuis: { type: 'string' }, jusqua: { type: 'string' }, reseau: { type: 'string', enum: NETS } } },
   },
   // ------------------------------------------------------------------ actions (confirmation obligatoire)
@@ -273,8 +273,33 @@ export async function runTool(ctx: Ctx, name: string, input: Json): Promise<unkn
         contenus_produits: (must(i) ?? []).map((x) => ({ ...x, caption: cut(x.caption, 220) })),
       };
     }
-    case 'statistiques_performance':
-      return { disponible: false, message: 'Les statistiques de performance arriveront avec la connexion Buffer (prochain lot). Aucune donnée de portée, d’engagement ou d’abonnés n’est encore dans le studio.' };
+    case 'statistiques_performance': {
+      const [st, bp, cfgRow] = await Promise.all([
+        db.from('buffer_stats').select('network,period,start_at,end_at,metrics,metrics_updated_at'),
+        db.from('buffer_posts').select('id,item_id,network,status,due_at,sent_at,text,external_link,metrics').order('due_at', { ascending: false }).limit(300),
+        db.from('settings').select('buffer').eq('id', 1).maybeSingle(),
+      ]);
+      if (st.error) return { disponible: false, message: 'Les statistiques ne sont pas encore installées (migration 0004 à lancer).' };
+      const cfg = (cfgRow.data?.buffer ?? {}) as { organization_id?: string; last_sync?: string };
+      if (!cfg.organization_id) return { disponible: false, message: 'Buffer n’est pas encore branché (Réglages → Buffer) : aucune statistique disponible.' };
+      const net = NETS.includes(String(input.reseau)) ? String(input.reseau) : null;
+      const d = (k: string) => (typeof input[k] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input[k] as string) ? (input[k] as string) : null);
+      const posts = (bp.data ?? []).filter((x) => x.status === 'sent' && (!net || x.network === net)
+        && (!d('depuis') || (x.sent_at ?? '') >= d('depuis')!) && (!d('jusqua') || (x.sent_at ?? '').slice(0, 10) <= d('jusqua')!));
+      const ids = posts.map((x) => x.item_id).filter(Boolean) as string[];
+      const its = ids.length ? (await db.from('items').select('id,type,format,hook,rubrique').in('id', ids)).data ?? [] : [];
+      return {
+        disponible: true,
+        derniere_actualisation: cfg.last_sync ?? null,
+        note: 'Agrégats Buffer : « courante » = 30 derniers jours, « precedente » = les 30 jours d’avant. Un 0 peut signifier que le réseau ne fournit pas la mesure. Les nouveaux posts mettent jusqu’à 24 h à remonter.',
+        agregats: (st.data ?? []).filter((x) => !net || x.network === net),
+        posts_publies: posts.slice(0, 120).map((x) => {
+          const it = its.find((i) => i.id === x.item_id);
+          return { reseau: x.network, publie_le: x.sent_at, format: it ? `${it.type}${it.format === 'carrousel' ? ' carrousel' : ''}` : null, accroche: it?.hook ?? null, rubrique: it?.rubrique ?? null, texte: cut(x.text, 160), lien: x.external_link, metriques: x.metrics };
+        }),
+        a_venir: (bp.data ?? []).filter((x) => x.status === 'scheduled').length,
+      };
+    }
 
     // ---------------------------------------------------------------- actions
     case 'modifier_brief': {
@@ -402,14 +427,14 @@ export function systemPrompt(path: string, email: string) {
   const batch = /^\/batchs\/([^/]+)/.exec(path)?.[1];
   return `Tu es l’assistant de Luma Studio, le back-office qui prépare et produit les réseaux sociaux de Luma (plateforme française de bien-être et de confiance en soi pour les femmes ; coach IA Elia ; communauté « les Lumies »).
 
-Le studio fonctionne ainsi : chaque mois a une **stratégie** (brief écrit par l’équipe : sujets imposés, recommandations, à éviter, rythme léger/standard/intense, réseaux), que Claude transforme en **propositions** datées sur trois calendriers (Instagram : posts, carrousels, stories, reels ; TikTok : vidéos ; Pinterest : épingles). L’équipe retient ou écarte les propositions, puis « Lancer la production » crée un **batch** : Claude génère les visuels dans Figma (statuts des contenus : en attente, en cours, prêt, à reprendre, erreur). La stratégie du mois suivant se lance automatiquement le jour réglé (15 par défaut). Des alertes Slack signalent les fins de stratégie et de design. La publication et les statistiques arriveront avec Buffer.
+Le studio fonctionne ainsi : chaque mois a une **stratégie** (brief écrit par l’équipe : sujets imposés, recommandations, à éviter, rythme léger/standard/intense, réseaux), que Claude transforme en **propositions** datées sur trois calendriers (Instagram : posts, carrousels, stories, reels ; TikTok : vidéos ; Pinterest : épingles). L’équipe retient ou écarte les propositions, puis « Lancer la production » crée un **batch** : Claude génère les visuels dans Figma (statuts des contenus : en attente, en cours, prêt, à reprendre, erreur). La stratégie du mois suivant se lance automatiquement le jour réglé (15 par défaut). Des alertes Slack signalent les fins de stratégie et de design. La page Publication planifie les contenus prêts sur Buffer ; le tableau de bord (page d’accueil) montre les statistiques Buffer et la liste des actions en attente.
 
 Aujourd’hui : ${today}. Mois suivant : ${MOIS[next.getMonth()]} ${next.getFullYear()} (identifiant p${next.getFullYear()}${String(next.getMonth() + 1).padStart(2, '0')}).
 Utilisateur : ${email}. Page ouverte : ${path}${where ? ` (stratégie de ${monthLabel(where)}, id ${where})` : ''}${batch ? ` (batch ${batch})` : ''}. « Ce mois-ci », « ce batch » renvoient à cette page quand c’est cohérent.
 
 Règles :
 - Réponds en français, de façon directe et concise. Markdown léger : titres courts, listes, tableaux pour comparer. Pas de remplissage.
-- Appuie-toi uniquement sur les données des outils. N’invente aucun chiffre ; si une donnée manque, dis-le. Pour les performances (portée, engagement, abonnés), l’outil statistiques_performance indique qu’elles ne sont pas encore disponibles : dis-le simplement et propose ce que tu peux analyser à la place (volumes, répartition des formats et des piliers, régularité, sujets, avancement).
+- Appuie-toi uniquement sur les données des outils. N’invente aucun chiffre ; si une donnée manque, dis-le. Pour les performances (vues, portée, interactions, taux d’engagement, enregistrements, nouveaux abonnés), utilise statistiques_performance (données Buffer : agrégats 30 j vs 30 j précédents par réseau, et métriques de chaque post publié avec son format et son accroche). Croise-les avec les formats, piliers et sujets pour dégager ce qui marche ; si l’outil dit que ce n’est pas disponible, dis-le et analyse ce que tu peux (volumes, formats, régularité, avancement).
 - Mets des liens internes vers les pages concernées : [Février 2027](/strategie/p202702), [nom du batch](/batchs/<id>), [Réglages](/reglages).
 - Actions : quand l’utilisateur demande un changement, appelle directement l’outil d’action correspondant ; le studio lui demandera de confirmer avant d’exécuter. Ne dis jamais qu’une action est faite avant d’avoir reçu son résultat. Si une action est annulée, ne la relance pas.
 - Avant de proposer d’écarter ou de modifier des propositions, lis le mois pour avoir les bons identifiants.

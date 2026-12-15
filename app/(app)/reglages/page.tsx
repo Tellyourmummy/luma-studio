@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Bar, NetTag, Seg, useToast } from '@/components/ui';
 import Migration from '@/components/Migration';
 import SlackSettings from '@/components/SlackSettings';
+import BufferSettings from '@/components/BufferSettings';
 import { useLive } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
 import { DEFAULT_VOLUMES, IG_KINDS, KIND, MOIS, NET, RHYTHMS, isHttps, type Network, type Rhythm, type Volumes } from '@/lib/constants';
@@ -11,7 +12,7 @@ import type { Settings } from '@/lib/types';
 type IgKey = 'post' | 'carrousel' | 'story' | 'reel';
 const WEEKS = 4.33;
 const perWeek = (n: number) => (n / WEEKS).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-const SECTIONS = [['volumes', 'Volumes mensuels'], ['auto', 'Stratégie automatique'], ['slack', 'Alertes Slack'], ['figma', 'Figma'], ['reprise', 'Reprise des données']] as const;
+const SECTIONS = [['volumes', 'Volumes mensuels'], ['auto', 'Stratégie automatique'], ['buffer', 'Buffer'], ['slack', 'Alertes Slack'], ['figma', 'Figma'], ['reprise', 'Reprise des données']] as const;
 
 function Stepper({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   const set = (v: number) => onChange(Math.max(0, Math.min(200, Math.round(v) || 0)));
@@ -142,6 +143,8 @@ export default function Reglages() {
                 : <>Désactivé : les stratégies ne se lancent qu’à la main, depuis la page Stratégie.</>}</div>
             </div>
           </section>
+
+          <BufferSettings />
 
           <SlackSettings />
 

@@ -20,7 +20,7 @@ export default function Login() {
       setMsg(/invalid/i.test(error.message) ? 'E-mail ou mot de passe incorrect.' : error.message);
       return;
     }
-    router.replace('/strategie');
+    router.replace('/tableau-de-bord');
     router.refresh();
   }
 
