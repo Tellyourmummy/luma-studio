@@ -11,7 +11,7 @@ async function me() {
 }
 const isHook = (u: unknown): u is string => typeof u === 'string' && /^https:\/\/hooks\.slack\.com\/[A-Za-z0-9/_-]+$/.test(u) && u.length < 300;
 
-type Row = { webhook_url: string | null; app_url: string | null; on_strategy: boolean; on_design: boolean; on_publication?: boolean };
+type Row = { webhook_url: string | null; app_url: string | null; on_strategy: boolean; on_design: boolean; on_publication?: boolean; on_evolution?: boolean };
 function view(r: Row | null) {
   return {
     configured: !!r?.webhook_url,
@@ -21,6 +21,7 @@ function view(r: Row | null) {
     on_design: r?.on_design ?? true,
     // présent seulement après la migration 0004
     ...(r && 'on_publication' in r ? { on_publication: r.on_publication } : {}),
+    ...(r && 'on_evolution' in r ? { on_evolution: r.on_evolution } : {}),
   };
 }
 async function read() {
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
   if (typeof body?.on_strategy === 'boolean') patch.on_strategy = body.on_strategy;
   if (typeof body?.on_design === 'boolean') patch.on_design = body.on_design;
   if (typeof body?.on_publication === 'boolean') patch.on_publication = body.on_publication;
+  if (typeof body?.on_evolution === 'boolean') patch.on_evolution = body.on_evolution;
   if (typeof body?.app_url === 'string' && /^https:\/\/[^/\s]+$/.test(body.app_url)) patch.app_url = body.app_url;
   try {
     await read();

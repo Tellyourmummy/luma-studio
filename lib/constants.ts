@@ -83,7 +83,7 @@ export const ST: Record<string, string> = {
   brouillon: 'Brief prêt', en_preparation: 'En préparation', proposition: 'Proposition', converti: 'En production',
   vide: 'À planifier', envoye: 'Envoyé', non_configure: 'Non configuré',
   visuel_manquant: 'Visuel à fournir',
-  a_valider: 'À valider', validee: 'Validé', refusee: 'Refusé', retiree: 'Retiré',
+  a_valider: 'À valider', nouvelle: 'Envoyée', a_preciser: 'Question de Claude', en_ligne: 'En ligne', validee: 'Validé', refusee: 'Refusé', retiree: 'Retiré',
 };
 
 export const PRIO: Record<string, string> = { incontournable: 'Incontournable', souhaite: 'Souhaité' };
