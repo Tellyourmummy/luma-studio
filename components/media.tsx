@@ -7,7 +7,7 @@ import { signedUrlNow } from '@/lib/hooks';
 import type { Item, Slide } from '@/lib/types';
 
 export const isAnimated = (i: Item) => i.animated ?? (isVideoType(i.type) || (i.videos ?? []).length > 0);
-export const itemPaths = (i: Item) => [...(i.slides ?? []).flatMap((s) => [s.bg, s.fg]), ...(i.videos ?? []).map((v) => v.path)];
+export const itemPaths = (i: Item) => [...(i.slides ?? []).flatMap((s) => [s.bg, s.fg]), ...(i.videos ?? []).map((v) => v.path), ...(i.missing ?? []).map((m) => m.file)];
 
 export async function loadLayers(slides: Slide[], url: (p?: string | null) => string | null): Promise<Layer[]> {
   return Promise.all(slides.map(async (s) => ({

@@ -23,6 +23,7 @@ function issueOf(r: Row, channels: Partial<Record<Network, string>>): Issue {
   const i = r.item;
   if (!i) return { code: 'a_produire', label: 'Pas encore produit' };
   if (i.buffer_status === 'planifie' || i.buffer_status === 'publie' || i.buffer_status === 'en_cours') return null;
+  if (i.status === 'visuel_manquant') return { code: 'visuel', label: 'Visuel à fournir' };
   if (i.status !== 'pret') return { code: 'pas_pret', label: 'Design pas encore prêt' };
   if (!channels[i.network]) return { code: 'compte', label: 'Compte non associé' };
   if (!i.date_iso) return { code: 'date', label: 'Sans date' };

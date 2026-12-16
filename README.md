@@ -72,6 +72,11 @@ Ouvre un mois dans **Stratégie**, écris un brief court et clique **Lancer la p
 ## Début du calendrier
 Supabase → **SQL Editor** → colle `supabase/migrations/0006_debut_calendrier.sql` → **Run**. Le studio commence en **janvier 2027** (modifiable dans **Réglages → Calendrier et stratégie automatique**) : les mois d'avant sont masqués de la stratégie, des batchs (rangés dans « Archives »), du tableau de bord, de la liste À faire, de la publication et de l'assistant. Rien n'est supprimé.
 
+## Visuels à fournir (livres, produits, logos)
+Supabase → **SQL Editor** → colle `supabase/migrations/0008_visuels_manquants.sql` → **Run**.
+
+Quand une créa a besoin d'un visuel que Claude ne doit pas inventer (couverture du livre du mois, produit, logo d'un partenaire…), il réserve l'emplacement dans Figma et le contenu passe en **Visuel à fournir** (alerte Slack de fin de design, liste À faire, filtre « À fournir » du batch). Dans le batch : **Déposer le visuel** → infos du livre (titre, auteur·rice, éditeur…) et consignes → glisse le fichier (JPEG, PNG ou WebP, 15 Mo max.) → **Envoyer à Claude et lancer la génération**. Claude récupère le fichier, l'intègre à la place de l'emplacement et réexporte la créa. Rien n'est récupéré automatiquement sur le web.
+
 ## Labo de modèles
 Supabase → **SQL Editor** → colle `supabase/migrations/0007_labo.sql` → **Run**. Rien d'autre à configurer (même routine « Production »).
 

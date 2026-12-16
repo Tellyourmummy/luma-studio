@@ -63,7 +63,7 @@ Zones interdites story : 0–250 px en haut, 1580–1920 px en bas. Arthur ajout
   - `{type:'glass', overline, title}` · `{type:'button', label}` · `{type:'footer', text}`
   - `{type:'bubble', kind:'Envoyée'|'Reçue', text, status?, sender?, maxW?}` — bulle de conversation (envoyée = miel à droite, reçue = blanche à gauche, `sender:'Elia'`). Largeur ajustée au texte (max 640). Mettre l'élément en `align:'RIGHT'` pour une bulle envoyée.
   - `{type:'arrow', w}` (256 post / 406 story) · `{type:'sparkle', kind:'Simple'|'Groupe', w?, opacity?}` · `{type:'logo', w}`
-  - `{type:'image', w, h, radius?, prompt? | hash?}` (renvoyé dans `photos` pour injection) · `{type:'spacer', h}`
+  - `{type:'image', w, h, radius?, prompt? | hash?, fit?}` (renvoyé dans `photos` pour injection) ; `missing:'Couverture du livre'` au lieu de `prompt` = emplacement réservé à un visuel fourni par l'équipe (renvoyé dans `missing`) · `{type:'spacer', h}`
 - Marges : x ≥ 72 (post), ≥ 84 (story) ; largeur utile 936 (post), 912 (story).
 
 ## Séquences type

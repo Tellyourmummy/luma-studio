@@ -30,3 +30,6 @@ Fichier source : LUMA - Maquettes & Outils (`ofIS3NOaihnf20tmZywJoK`). Écrans m
 3. Import : `upload_assets({ fileKey:'tfrcIclPM872eW8MS7XWWp', count:1, currentPageId:<page du mois> })` → `curl -s -X POST -F "file=@ecran.png;type=image/png" "<submitUrl>"` → réponse `{ imageHash, placedOnNodeId }`.
 4. Utilise `imageHash` dans la slide : `{ recipe:'R11', title:'…', imageHash:'<hash>', imageW:380, imageH:824 }` puis supprime la frame `placedOnNodeId` (ou utilise `lumaInjectImages` si la slide existe déjà).
 5. Pour un écran dans un téléphone, garde le ratio 393:852 et un rayon de 44.
+
+## D. Visuels fournis par l'équipe (livres, produits, logos)
+Jamais générés ni cherchés sur le web : la créa garde un emplacement réservé et le contenu passe en `visuel_manquant` (procédure complète dans `references/batch.md`, « Visuels à fournir »). Le fichier déposé se récupère avec `node scripts/studio.mjs download <chemin> <fichier>` puis s'importe comme en C (upload_assets → lumaInjectImages).

@@ -13,8 +13,8 @@ import { NETWORKS, ST, fmtDate, isHttps, isVertical, norm, plain, type Network }
 import { supabase } from '@/lib/supabase/client';
 import type { Batch, Item } from '@/lib/types';
 
-const STC: Record<string, string> = { pret: 'var(--ok)', en_cours: 'var(--honey)', en_attente: 'var(--line)', a_reprendre: 'var(--car)', erreur: 'var(--err)' };
-type Filter = 'tous' | 'anim' | 'pret' | 'attente';
+const STC: Record<string, string> = { pret: 'var(--ok)', en_cours: 'var(--honey)', en_attente: 'var(--line)', a_reprendre: 'var(--car)', visuel_manquant: 'var(--warn)', erreur: 'var(--err)' };
+type Filter = 'tous' | 'anim' | 'pret' | 'fournir' | 'attente';
 
 export default function BatchPage() {
   const { id } = useParams<{ id: string }>();
@@ -44,7 +44,7 @@ export default function BatchPage() {
   const figmaPage = items.find((i) => isHttps(i.figma_page_url))?.figma_page_url;
   const list = items.filter((i) =>
     (net === 'tous' || i.network === net) &&
-    (filter === 'tous' || (filter === 'anim' && isAnimated(i)) || (filter === 'pret' && i.status === 'pret') || (filter === 'attente' && i.status !== 'pret')) &&
+    (filter === 'tous' || (filter === 'anim' && isAnimated(i)) || (filter === 'pret' && i.status === 'pret') || (filter === 'fournir' && i.status === 'visuel_manquant') || (filter === 'attente' && i.status !== 'pret')) &&
     (!q || norm([i.caption, i.hook, i.rubrique, i.notes].join(' ')).includes(norm(q))));
   const title = (i: Item) => (i.hook ? plain(i.hook) : i.rubrique || String(i.caption ?? '').split(/[.!?\n]/)[0]);
   const open = items.find((i) => i.id === detail);
@@ -61,7 +61,7 @@ export default function BatchPage() {
   }
   const actions = (i: Item) => (
     <>
-      <button type="button" className="sm" onClick={() => setDetail(i.id)}>Détails</button>
+      {i.status === 'visuel_manquant' ? <button type="button" className="sm pri" onClick={() => setDetail(i.id)}>Déposer le visuel</button> : <button type="button" className="sm" onClick={() => setDetail(i.id)}>Détails</button>}
       {isHttps(i.figma_url) && <a className="btn sm" href={i.figma_url} target="_blank" rel="noopener noreferrer">Figma ↗</a>}
       {i.status === 'pret' && <button type="button" className="sm" onClick={() => itemImages(i)}>PNG</button>}
       {i.status === 'pret' && isVertical(i.type) && <button type="button" className="sm pri" onClick={() => setStudio(i.id)}>Vidéo</button>}
@@ -85,12 +85,13 @@ export default function BatchPage() {
           <Kpi n={c.pret ?? 0} label="prêts" />
           <Kpi n={(c.en_attente ?? 0) + (c.a_reprendre ?? 0)} label="à générer" />
           <Kpi n={items.filter(isAnimated).length} label="animés (vidéo)" />
+          {c.visuel_manquant ? <Kpi n={c.visuel_manquant} label="visuels à fournir" color="var(--warn)" /> : null}
           {c.erreur ? <Kpi n={c.erreur} label="en erreur" color="var(--err)" /> : null}
         </div>
-        <div className="prog">{['pret', 'en_cours', 'a_reprendre', 'en_attente', 'erreur'].map((k) => c[k] ? <i key={k} title={`${ST[k]} : ${c[k]}`} style={{ width: `${(c[k] / n) * 100}%`, background: STC[k] }} /> : null)}</div>
+        <div className="prog">{['pret', 'en_cours', 'a_reprendre', 'visuel_manquant', 'en_attente', 'erreur'].map((k) => c[k] ? <i key={k} title={`${ST[k]} : ${c[k]}`} style={{ width: `${(c[k] / n) * 100}%`, background: STC[k] }} /> : null)}</div>
         <div className="tools">
           <Seg label="Réseau" value={net} onChange={setNet} options={[['tous', 'Tous'], ...NETWORKS.map((x) => [x.id, x.label] as [Network, string])]} />
-          <Seg label="Filtre" value={filter} onChange={setFilter} options={[['tous', 'Tout'], ['anim', 'Animés'], ['pret', 'Prêts'], ['attente', 'À faire']]} />
+          <Seg label="Filtre" value={filter} onChange={setFilter} options={[['tous', 'Tout'], ['anim', 'Animés'], ['pret', 'Prêts'], ...(c.visuel_manquant ? [['fournir', `À fournir (${c.visuel_manquant})`] as [Filter, string]] : []), ['attente', 'À faire']]} />
           <input className="search" type="search" placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher dans le batch" />
           <span className="sp" />
           <Seg label="Affichage" value={mode} onChange={setMode} options={[['grille', 'Grille'], ['liste', 'Liste']]} />
@@ -105,6 +106,7 @@ export default function BatchPage() {
                     <Preview item={i} url={url} offset={k * 1.3} />
                     {i.slides.length > 0 && <span className={`badge l ${an ? 'anim' : 'stat'}`}>{an ? 'Animé' : 'Image'}</span>}
                     {i.slides.length > 1 && <span className="badge r n">{i.slides.length}</span>}
+                    {i.status === 'visuel_manquant' && <button type="button" className="badge miss" style={{ left: 8, top: 'auto', bottom: 8, border: 0, minHeight: 0, boxShadow: 'none', cursor: 'pointer' }} onClick={() => setDetail(i.id)}>Visuel à fournir</button>}
                   </div>
                   <div className="cbody">
                     <div className="crow"><span className="chip">{String(i.idx).padStart(2, '0')}</span><NetTag n={i.network} /><TypeTag type={i.type} format={i.format} /><Status s={i.status} /></div>

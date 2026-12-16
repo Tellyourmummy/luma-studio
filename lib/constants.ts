@@ -82,6 +82,7 @@ export const ST: Record<string, string> = {
   proposee: 'Proposée', retenue: 'Retenue', ecartee: 'Écartée',
   brouillon: 'Brief prêt', en_preparation: 'En préparation', proposition: 'Proposition', converti: 'En production',
   vide: 'À planifier', envoye: 'Envoyé', non_configure: 'Non configuré',
+  visuel_manquant: 'Visuel à fournir',
   a_valider: 'À valider', validee: 'Validé', refusee: 'Refusé', retiree: 'Retiré',
 };
 
