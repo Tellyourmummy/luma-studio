@@ -6,6 +6,7 @@ import { ExternalLink } from 'lucide-react';
 import { Bar, Ital, Kpi, NetTag, Seg, Status, TypeTag, useToast } from '@/components/ui';
 import { slideImage } from '@/components/media';
 import { fmtAgo } from '@/components/BufferSettings';
+import { InstaGrid } from '@/components/InstaGrid';
 import { useLive, useSignedUrls } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
 import { firstMonthId, fmtDate, monthFromId, startOf, type Network } from '@/lib/constants';
@@ -53,6 +54,7 @@ function PublicationPage() {
   const url = useSignedUrls(items.flatMap((i) => (i.slides ?? []).flatMap((s) => [s.bg, s.fg])));
 
   const [filter, setFilter] = useState<'tous' | 'a_planifier' | 'planifies' | 'a_regler'>('tous');
+  const [view, setView] = useState<'liste' | 'grille'>('liste');
   const [run, setRun] = useState<{ done: number; total: number; label: string; errors: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const stop = useRef(false);
@@ -183,10 +185,11 @@ function PublicationPage() {
         <section className="panel">
           <div className="ptitle">
             <h2>Calendrier de publication</h2>
+            <Seg value={view} onChange={setView} label="Affichage" options={[['liste', 'Liste'], ['grille', 'Grille Instagram']]} />
             <span style={{ flex: 1 }} />
-            <Seg value={filter} onChange={setFilter} label="Filtre" options={[['tous', 'Tous'], ['a_planifier', `À planifier (${ready.length})`], ['planifies', `Planifiés (${planned.length + published.length})`], ['a_regler', `À régler (${toFix.length})`]]} />
+            {view === 'liste' && <Seg value={filter} onChange={setFilter} label="Filtre" options={[['tous', 'Tous'], ['a_planifier', `À planifier (${ready.length})`], ['planifies', `Planifiés (${planned.length + published.length})`], ['a_regler', `À régler (${toFix.length})`]]} />}
           </div>
-          {!shown.length ? <p className="pbody note">{rows.length ? 'Rien dans ce filtre.' : `Aucun contenu retenu pour ${month}.`}</p> : (
+          {view === 'grille' ? <InstaGrid items={items} proposals={proposals} url={url} /> : !shown.length ? <p className="pbody note">{rows.length ? 'Rien dans ce filtre.' : `Aucun contenu retenu pour ${month}.`}</p> : (
             <div className="scroll"><table className="pubtable">
               <thead><tr><th>Date</th><th>Réseau</th><th>Format</th><th>Accroche</th><th>Buffer</th><th style={{ width: 1 }}><span className="hide">Actions</span></th></tr></thead>
               <tbody>{shown.map((r) => {

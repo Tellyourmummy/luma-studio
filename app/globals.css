@@ -405,3 +405,22 @@ button.linkbtn:hover{background:none;color:var(--ink)}
 .labperf em{font-style:normal;color:var(--mute)}
 .labfb textarea{min-height:56px;font-size:13px}
 .errtxt{color:var(--err);font-size:12.5px}
+
+/* ---------- grille Instagram ---------- */
+.igwrap{display:grid;grid-template-columns:minmax(0,520px) minmax(200px,1fr);gap:24px;align-items:start}
+.iggrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;background:#fff}
+.igcell{position:relative;aspect-ratio:4/5;overflow:hidden;background:var(--sub)}
+.igcell img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.igcell.todo{background:#FBF7F1;outline:1px dashed var(--line2);outline-offset:-1px}
+.igcell.rep{box-shadow:inset 0 0 0 3px var(--warn)}
+.ighook{position:absolute;inset:0;padding:10px;display:flex;flex-direction:column;justify-content:center;gap:6px;font-size:12px;line-height:1.3;color:var(--ink2);text-align:center}
+.ighook em{font-style:normal;font-size:10.5px;color:var(--mute)}
+.igicons{position:absolute;top:6px;right:6px;display:flex;gap:4px;color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.igdate{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 4px;font-size:10.5px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.45));opacity:0;transition:opacity .15s}
+.igcell:hover .igdate,.igcell:focus-within .igdate{opacity:1}
+.igcell.todo .igdate{color:var(--mute);background:none;opacity:1}
+.igrep{position:absolute;left:4px;top:4px;display:flex;gap:4px;align-items:center;background:var(--warn);color:#fff;font-size:10px;font-weight:600;padding:2px 6px;border-radius:6px;max-width:calc(100% - 40px)}
+.igopen{position:absolute;inset:0}
+.igopen:focus-visible{outline:2px solid var(--esp);outline-offset:-2px}
+.igside p{margin:0 0 10px;font-size:13px;line-height:1.5}
+@media (max-width:860px){.igwrap{grid-template-columns:1fr}}
