@@ -18,6 +18,7 @@
 //   item:claim <itemId>                  passe en_attente/a_reprendre → en_cours (sinon refus)
 //   item:set <itemId> <fichier.json>
 //   upload <fichier local> <chemin dans le bucket media>
+//   download <chemin dans le bucket media> <fichier local>   (visuels déposés par l'équipe : items.missing[].file)
 //   run:done <strategie|batch|labo> <cible> <termine|erreur> [message]
 //
 // Labo de modèles et variété :
@@ -28,7 +29,7 @@
 //   lab:run:set <runId> <fichier.json>   statut du run (en_cours, a_valider, erreur), figma_page_url, error…
 //   lab:propose <runId> <fichier.json>   enregistre les modèles proposés (tableau) ; code attribué s'il manque
 
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 
 const BASE = (process.env.STUDIO_SUPABASE_URL || '').replace(/\/+$/, '');
@@ -65,7 +66,7 @@ function checkId(v, re, what) { if (!re.test(v || '')) fail(`${what} invalide : 
 
 const PLAN_FIELDS = ['name', 'status', 'summary', 'objectives', 'pillars', 'rhythm', 'kpis', 'trends', 'moments', 'error', 'brief'];
 const PROP_FIELDS = ['network', 'date', 'time', 'type', 'format', 'pillar', 'trend', 'hook', 'objective', 'caption', 'notes', 'topic_id'];
-const ITEM_FIELDS = ['status', 'error', 'rubrique', 'decisions', 'figma_url', 'figma_page_url', 'slides', 'videos', 'animated', 'hook', 'revision', 'preset', 'layouts', 'fingerprint'];
+const ITEM_FIELDS = ['status', 'error', 'rubrique', 'decisions', 'figma_url', 'figma_page_url', 'slides', 'videos', 'animated', 'hook', 'revision', 'preset', 'layouts', 'fingerprint', 'missing'];
 const LAYOUT_FIELDS = ['code', 'name', 'description', 'format', 'role', 'networks', 'fields', 'spec', 'sample', 'stress', 'preview_url', 'figma_url'];
 const RUN_FIELDS = ['status', 'title', 'figma_page_url', 'error', 'started_at', 'finished_at', 'count'];
 const BATCH_FIELDS = ['status', 'started_at', 'finished_at', 'item_count'];
@@ -200,6 +201,16 @@ switch (cmd) {
     const bytes = new Uint8Array(await readFile(file));
     await api('POST', `/storage/v1/object/media/${dest}`, bytes, { 'Content-Type': types[extname(file).toLowerCase()] || 'application/octet-stream', 'x-upsert': 'true' });
     out({ path: dest, bytes: bytes.length });
+    break;
+  }
+  case 'download': {
+    const [src, file] = args;
+    if (!/^[a-zA-Z0-9/_.-]{3,200}$/.test(src || '') || src.includes('..') || !file) fail('Usage : download <chemin/dans/media.jpg> <fichier local>');
+    const res = await fetch(`${BASE}/storage/v1/object/authenticated/media/${src}`, { headers: KEY ? { apikey: KEY } : {} }); // clé ajoutée par l'environnement, comme pour upload
+    if (!res.ok) fail(`Téléchargement impossible (${res.status}) : ${src}`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    await writeFile(file, bytes);
+    out({ path: src, file, bytes: bytes.length, type: res.headers.get('content-type') });
     break;
   }
   case 'layouts': {

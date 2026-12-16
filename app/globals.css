@@ -88,7 +88,7 @@ button.x:hover{background:var(--hover);color:var(--ink)}
 .st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:2px 8px 2px 7px;border-radius:99px;white-space:nowrap;background:var(--sub);color:var(--ink2);line-height:1.6;flex-shrink:0}
 .st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.8;flex-shrink:0}
 .st.en_attente,.st.proposee,.st.proposition,.st.vide{background:var(--sub);color:var(--mute)}
-.st.a_reprendre,.st.brouillon,.st.a_valider{background:var(--warnbg);color:var(--warn)}
+.st.a_reprendre,.st.brouillon,.st.a_valider,.st.visuel_manquant{background:var(--warnbg);color:var(--warn)}
 .st.en_cours,.st.demande,.st.en_preparation,.st.envoye{background:var(--infobg);color:var(--info)}
 .st.en_cours::before,.st.demande::before,.st.en_preparation::before,.st.envoye::before{animation:pulse 1.4s infinite}
 .st.pret,.st.retenue,.st.termine,.st.validee{background:var(--okbg);color:var(--ok)}
@@ -405,3 +405,23 @@ button.linkbtn:hover{background:none;color:var(--ink)}
 .labperf em{font-style:normal;color:var(--mute)}
 .labfb textarea{min-height:56px;font-size:13px}
 .errtxt{color:var(--err);font-size:12.5px}
+
+/* ---------- visuels à fournir ---------- */
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.missing{display:grid;gap:12px;padding:16px;border:1px solid #F0D9B5;background:var(--warnbg);border-radius:12px}
+.missing h3{font-size:16px;margin:0;color:var(--warn)}
+.misscard{display:grid;grid-template-columns:1fr 150px;gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.missinfo{display:grid;gap:8px;align-content:start}
+.missinfo dl{margin:0;display:grid;gap:3px;font-size:13px}
+.missinfo dl div{display:flex;gap:8px}
+.missinfo dt{color:var(--mute);min-width:84px}
+.missinfo dd{margin:0;color:var(--ink)}
+.missdrop{position:relative;display:grid;place-items:center;aspect-ratio:2/3;border:1.5px dashed var(--line2);border-radius:8px;background:#FBFAF8;text-align:center;font-size:12.5px;color:var(--mute);cursor:pointer;overflow:hidden;padding:0;box-shadow:none;min-height:0;font-weight:400;white-space:normal}
+.missdrop:hover,.missdrop:focus-within{border-color:var(--car);background:#FFF9F1}
+.missdrop:focus-within{outline:2px solid var(--esp);outline-offset:2px}
+.missdrop.has{border-style:solid}
+.missdrop img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#F3EEE8}
+.missdrop em{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;background:rgba(29,23,20,.75);color:#fff;padding:2px 8px;border-radius:6px}
+.missdrop u{color:var(--ink)}
+.badge.miss{background:var(--warn);color:#fff}
+@media (max-width:640px){.misscard{grid-template-columns:1fr}}

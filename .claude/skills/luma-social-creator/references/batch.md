@@ -6,7 +6,8 @@ Tu travailles sans personne : décide seul, ne pose aucune question, note tes ch
 ## Données
 - `batches` : `{ id, name, month, plan_id, status, item_count }` — status : en_attente → demande → en_cours → termine | partiel.
 - `items` : `{ id, batch_id, idx, network: instagram|facebook|tiktok|pinterest, type: post|story|reel|video|pin, format: seul|carrousel, caption, hook, month, date_iso, time, notes, revision, status, … }`
-  status : `en_attente` | `a_reprendre` (une demande est dans `revision`) | `en_cours` | `pret` | `erreur`.
+  status : `en_attente` | `a_reprendre` (une demande est dans `revision`) | `en_cours` | `pret` | `visuel_manquant` (l'équipe doit fournir un visuel, voir plus bas) | `erreur`.
+  `missing` : visuels à fournir par l'équipe (tableau, voir « Visuels à fournir »).
 - `hook` (si présent) = accroche validée dans la stratégie : reprends-la comme titre de couverture, ajuste au besoin. `notes` = consignes prioritaires (sujet imposé, tendance, objectif, pilier). `animated` vrai = contenu destiné à la vidéo.
 
 ## Correspondance réseau → format Figma (`post.format` de lumaBuild)
@@ -47,8 +48,26 @@ Tu travailles sans personne : décide seul, ne pose aucune question, note tes ch
         "slides":[{ "bg":"items/<itemId>/s01-bg.jpg", "fg":"items/<itemId>/s01-fg.png", "w":1080, "h":1350, "blocks":[{"x":0,"y":0,"w":0,"h":0}] }] }
       ```
    f. Échec sur un contenu : `lumaExportMode(…,'normal')` si besoin, puis `item:set` `{"status":"erreur","error":"<cause en une phrase>"}` et continue. Crédits Figma AI épuisés : mets la cause exacte (« Crédits Figma AI épuisés ») — pas de secours ChatGPT dans ce mode.
-4. Fin : `batch:set` `{"status":"termine"|"partiel","finished_at":"<ISO>"}`, puis `run:done batch <id> termine` (ou `erreur` + message si rien n'a pu être fait).
+4. Fin : `batch:set` `{"status":"termine"|"partiel","finished_at":"<ISO>"}` (`partiel` seulement s'il reste des erreurs ; un contenu `visuel_manquant` compte comme fait), puis `run:done batch <id> termine` (ou `erreur` + message si rien n'a pu être fait).
 5. Récap court en texte (prêts, erreurs, crédits Figma AI utilisés). **N'envoie aucune notification ni message** : l'application se met à jour seule.
+
+## Visuels à fournir (livres, produits, logos…)
+Certains visuels ne s'inventent pas : **couverture d'un livre recommandé**, photo d'un produit ou d'un partenaire précis, logo d'une marque, capture d'une app tierce, photo d'une personne réelle. Ne les génère jamais, ne les cherche pas sur le web (pas d'Amazon, pas de Google Images).
+1. Construis la créa normalement avec un **emplacement réservé** : bloc `{ type:'image', missing:'Couverture du livre', w, h, radius:8 }` (ou R11 avec `imageMissing:'Couverture du livre', imageW:420, imageH:630, imageRadius:8, imageFit:true`), aux bonnes proportions (couverture ≈ 2:3). `lumaBuild` renvoie `missing:[{ slide, target, label }]` : `target` est le calque à remplir plus tard. Le reste de la slide (titres, textes, autres photos) est fini.
+2. Exporte et envoie les calques comme d'habitude (l'aperçu montre l'emplacement vide).
+3. `item:set` avec `"status":"visuel_manquant"`, `"error":null` et :
+   ```json
+   "missing":[{ "id":"v1", "kind":"livre", "label":"Couverture de « Titre du livre »", "slide":2, "target":"<id du calque image dans Figma>",
+                "infos":{ "titre":"…", "auteur":"…", "editeur":"…", "annee":"…" },
+                "consignes":"Couverture de face, en bonne définition (au moins 1000 px de haut), sans fond ni mise en scène." }]
+   ```
+   `kind` : livre | produit | logo | capture | photo | autre. Mets dans `infos` tout ce qui aide l'équipe à trouver le bon visuel (pour un livre : titre exact, auteur·rice, éditeur, année). Un contenu peut avoir plusieurs visuels (`v1`, `v2`…).
+4. L'équipe dépose le fichier dans le studio : le contenu revient en `a_reprendre` avec `revision` « Intégrer le visuel fourni… » et `missing[].file` rempli. Alors :
+   - `node scripts/studio.mjs download <missing[].file> ./out/v1.jpg` ;
+   - `upload_assets({ fileKey, count:1, currentPageId:<page du mois> })` puis `curl -s -X POST -F "file=@out/v1.jpg;type=image/jpeg" "<submitUrl>"` → `{ imageHash, placedOnNodeId }` ;
+   - `lumaInjectImages([{ targetId:<missing[].target>, sourceId:<placedOnNodeId> }])` (mode FILL ; pour une couverture, passe le calque en FIT si elle serait rognée) ; vérifie avec `get_screenshot` ;
+   - réexporte et renvoie les calques, puis `item:set` `{"status":"pret","revision":null,"missing":[…mêmes entrées avec "integrated_at":"<ISO>"]}`.
+5. Si le fichier déposé est inutilisable (flou, mauvais livre, trop petit), ne l'intègre pas : remets `"status":"visuel_manquant"`, vide `file` de l'entrée et explique dans `consignes` ce qu'il faut à la place.
 
 ## Plan de variété (modèles du labo)
 Objectif : une identité reconnaissable sans répétition visible dans la grille. Les « modèles » sont les recettes de base (R/S/P, CUSTOM) **et** les modèles validés du labo (L…).
