@@ -4,6 +4,7 @@ import { MOIS, monthFromId, type Network } from '@/lib/constants';
 import type { Brief, Plan, Topic } from '@/lib/types';
 import { launchRoutine } from './launch';
 import { addRetainedToBatch } from './production';
+import { launchLab } from './labo';
 
 // Outils de l'assistant. Les outils de lecture s'exécutent tout de suite ; les actions (ACTIONS)
 // ne s'exécutent qu'après confirmation explicite de l'utilisateur dans le panneau.
@@ -54,6 +55,11 @@ export const TOOLS = [
     name: 'statistiques_performance',
     description: 'Statistiques de performance issues de Buffer : agrégats par réseau (30 derniers jours et 30 jours précédents) et métriques de chaque post publié (vues, portée, interactions, taux d’engagement, enregistrements…), avec le format et l’accroche du contenu du studio quand il y en a un.',
     input_schema: { type: 'object', properties: { depuis: { type: 'string' }, jusqua: { type: 'string' }, reseau: { type: 'string', enum: NETS } } },
+  },
+  {
+    name: 'labo',
+    description: 'Labo de modèles : tous les modèles de mise en page (code L…, nom, format, rôle, réseaux, statut proposé/validé/refusé/retiré, commentaire de l’équipe, run d’origine), leur utilisation dans les contenus et la performance des posts publiés qui les utilisent (taux d’engagement moyen vs moyenne du compte), et l’historique des runs du labo.',
+    input_schema: { type: 'object', properties: { statut: { type: 'string', enum: ['proposee', 'validee', 'refusee', 'retiree'], description: 'Filtrer par statut (facultatif).' } } },
   },
   // ------------------------------------------------------------------ actions (confirmation obligatoire)
   {
@@ -151,9 +157,23 @@ export const TOOLS = [
       required: ['item_ids', 'consignes'],
     },
   },
+  {
+    name: 'decider_modeles',
+    description: 'ACTION. Valide, refuse, retire du catalogue ou remet à valider un ou plusieurs modèles du labo, avec un commentaire facultatif (relu par le labo au run suivant). Un modèle validé entre dans les prochaines créations.',
+    input_schema: {
+      type: 'object',
+      properties: { codes: { type: 'array', items: { type: 'string' }, description: 'Codes des modèles (L001…).' }, decision: { type: 'string', enum: ['validee', 'refusee', 'retiree', 'proposee'] }, commentaire: { type: 'string' } },
+      required: ['codes', 'decision'],
+    },
+  },
+  {
+    name: 'lancer_labo',
+    description: 'ACTION. Lance un run du labo : Claude invente de nouveaux modèles à la charte dans Figma, à valider ensuite dans la page Labo.',
+    input_schema: { type: 'object', properties: { nombre: { type: 'number', description: '1 à 12 (6 par défaut).' }, notes: { type: 'string', description: 'Ce que l’équipe veut explorer.' } } },
+  },
 ] as const;
 
-export const ACTIONS = new Set(['modifier_brief', 'statut_propositions', 'modifier_proposition', 'ajouter_proposition', 'lancer_strategie', 'lancer_production', 'relancer_batch', 'demander_modification']);
+export const ACTIONS = new Set(['decider_modeles', 'lancer_labo', 'modifier_brief', 'statut_propositions', 'modifier_proposition', 'ajouter_proposition', 'lancer_strategie', 'lancer_production', 'relancer_batch', 'demander_modification']);
 
 export const STEP_LABEL: Record<string, string> = {
   vue_ensemble: 'Je fais le tour du studio',
@@ -161,6 +181,7 @@ export const STEP_LABEL: Record<string, string> = {
   lire_batch: 'Je regarde le batch',
   rechercher_contenus: 'Je cherche dans les contenus',
   statistiques_performance: 'Je regarde les statistiques',
+  labo: 'Je regarde le labo',
 };
 
 /** Titre lisible d'une action, affiché dans la carte de confirmation. */
@@ -194,6 +215,13 @@ export function describe(name: string, i: Json): { title: string; details: strin
       return { title: `Lancer la production ${ofMonth(String(i.plan_id))}`, details: ['Les propositions retenues pas encore produites partent dans un batch et Claude génère les visuels dans Figma.'] };
     case 'relancer_batch':
       return { title: `Relancer la génération du batch ${i.batch_id}`, details: [] };
+    case 'decider_modeles': {
+      const c = ids('codes');
+      const verb = ({ validee: 'Valider', refusee: 'Refuser', retiree: 'Retirer du catalogue', proposee: 'Remettre à valider' } as Json)[String(i.decision)] ?? 'Changer';
+      return { title: `${verb} : ${c.join(', ')}`, details: [...(i.decision === 'validee' ? ['Ces modèles entreront dans les prochaines créations.'] : []), ...(typeof i.commentaire === 'string' && i.commentaire.trim() ? [`Commentaire : ${cut(i.commentaire, 200)}`] : [])] };
+    }
+    case 'lancer_labo':
+      return { title: `Lancer un run du labo (${Math.min(12, Math.max(1, Math.round(Number(i.nombre) || 6)))} modèles)`, details: [typeof i.notes === 'string' && i.notes.trim() ? `À explorer : ${cut(i.notes, 200)}` : 'Claude s’appuie sur le rapport créatif et vos commentaires.', 'Alerte Slack quand les modèles sont prêts.'] };
     case 'demander_modification': {
       const n = ids('item_ids').length;
       return { title: `Demander une modification sur ${n} contenu${n > 1 ? 's' : ''}${i.relancer ? ' et relancer la génération' : ''}`, details: [`Consignes : ${cut(i.consignes, 240)}`] };
@@ -310,7 +338,55 @@ export async function runTool(ctx: Ctx, name: string, input: Json): Promise<unkn
       };
     }
 
+    case 'labo': {
+      const [ly, runs, its, bp] = await Promise.all([
+        db.from('layouts').select('code,name,description,format,role,networks,status,feedback,run_id,decided_at').order('code'),
+        db.from('lab_runs').select('id,title,status,notes,count,source,requested_at,finished_at,error').order('id', { ascending: false }),
+        db.from('items').select('id,layouts'),
+        db.from('buffer_posts').select('item_id,status,metrics').eq('status', 'sent'),
+      ]);
+      if (ly.error) return { disponible: false, message: 'Le labo n’est pas encore installé (migration 0007_labo à lancer).' };
+      const rate = (m: unknown) => { const r = (m as { engagementRate?: unknown })?.engagementRate; return typeof r === 'number' ? r : null; };
+      const sent = new Map<string, number[]>();
+      for (const p of bp.data ?? []) { const r = rate(p.metrics); if (p.item_id) sent.set(p.item_id, [...(sent.get(p.item_id) ?? []), ...(r === null ? [] : [r])]); }
+      const all = [...sent.values()].flat();
+      const avg = (a: number[]) => (a.length ? Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 100) / 100 : null);
+      const use = new Map<string, { contenus: number; publies: number; rates: number[] }>();
+      for (const it of its.data ?? []) for (const c of new Set((it.layouts as string[] | null) ?? [])) {
+        const u = use.get(c) ?? { contenus: 0, publies: 0, rates: [] };
+        u.contenus += 1;
+        if (sent.has(it.id)) { u.publies += 1; u.rates.push(...sent.get(it.id)!); }
+        use.set(c, u);
+      }
+      const st = typeof input.statut === 'string' ? input.statut : null;
+      return {
+        engagement_moyen_du_compte: avg(all),
+        modeles: (ly.data ?? []).filter((l) => !st || l.status === st).map((l) => {
+          const u = use.get(l.code);
+          return { ...l, description: cut(l.description, 200), contenus: u?.contenus ?? 0, publies: u?.publies ?? 0, engagement_moyen: u ? avg(u.rates) : null };
+        }),
+        runs: runs.data ?? [],
+        lien: '/labo',
+      };
+    }
+
     // ---------------------------------------------------------------- actions
+    case 'decider_modeles': {
+      const codes = (Array.isArray(input.codes) ? input.codes : []).map(String).filter((c) => /^L\d{3}$/.test(c)).slice(0, 50);
+      const decision = String(input.decision ?? '');
+      if (!codes.length || !['validee', 'refusee', 'retiree', 'proposee'].includes(decision)) throw new Error('Demande invalide.');
+      const patch: Json = { status: decision, decided_by: ctx.userId, decided_at: new Date().toISOString() };
+      if (typeof input.commentaire === 'string' && input.commentaire.trim()) patch.feedback = input.commentaire.trim().slice(0, 2000);
+      const done = (must(await db.from('layouts').update(patch).in('code', codes).select('code')) ?? []) as { code: string }[];
+      if (!done.length) throw new Error('Modèles introuvables.');
+      return { ok: true, modifies: done.map((x) => x.code), lien: '/labo' };
+    }
+    case 'lancer_labo': {
+      const r = await launchLab(db, { userId: ctx.userId, count: Number(input.nombre) || 6, notes: typeof input.notes === 'string' ? input.notes : '' });
+      if (r.ok) return { ok: true, run: r.id, lien: '/labo' };
+      if (r.text) return { ok: false, run: r.id, erreur: r.error, a_coller_dans_la_routine: r.text, lien: '/labo' };
+      throw new Error(r.error);
+    }
     case 'modifier_brief': {
       const id = String(input.plan_id ?? '');
       const m = monthFromId(id);
@@ -436,7 +512,7 @@ export function systemPrompt(path: string, email: string) {
   const batch = /^\/batchs\/([^/]+)/.exec(path)?.[1];
   return `Tu es l’assistant de Luma Studio, le back-office qui prépare et produit les réseaux sociaux de Luma (plateforme française de bien-être et de confiance en soi pour les femmes ; coach IA Elia ; communauté « les Lumies »).
 
-Le studio fonctionne ainsi : chaque mois a une **stratégie** (brief écrit par l’équipe : sujets imposés, recommandations, à éviter, rythme léger/standard/intense, réseaux), que Claude transforme en **propositions** datées sur un calendrier par réseau (Instagram : posts, carrousels, stories, reels ; Facebook : mêmes formats qu’Instagram, activable dans Réglages ; TikTok : vidéos ; Pinterest : épingles). L’équipe retient ou écarte les propositions, puis « Lancer la production » crée un **batch** : Claude génère les visuels dans Figma (statuts des contenus : en attente, en cours, prêt, à reprendre, erreur). La stratégie du mois suivant se lance automatiquement le jour réglé (15 par défaut). Des alertes Slack signalent les fins de stratégie et de design. La page Publication planifie les contenus prêts sur Buffer ; le tableau de bord (page d’accueil) montre les statistiques Buffer et la liste des actions en attente.
+Le studio fonctionne ainsi : chaque mois a une **stratégie** (brief écrit par l’équipe : sujets imposés, recommandations, à éviter, rythme léger/standard/intense, réseaux), que Claude transforme en **propositions** datées sur un calendrier par réseau (Instagram : posts, carrousels, stories, reels ; Facebook : mêmes formats qu’Instagram, activable dans Réglages ; TikTok : vidéos ; Pinterest : épingles). L’équipe retient ou écarte les propositions, puis « Lancer la production » crée un **batch** : Claude génère les visuels dans Figma (statuts des contenus : en attente, en cours, prêt, à reprendre, erreur). La stratégie du mois suivant se lance automatiquement le jour réglé (15 par défaut). Des alertes Slack signalent les fins de stratégie et de design. Le **labo** (page /labo) invente chaque mois de nouveaux modèles de mise en page à la charte (codes L001…) : l’équipe les valide ou les refuse ; seuls les modèles validés servent en production, où Claude varie les modèles d’un post à l’autre et suit leurs résultats (outil labo). La page Publication planifie les contenus prêts sur Buffer (avec un aperçu de la grille Instagram) ; le tableau de bord (page d’accueil) montre les statistiques Buffer et la liste des actions en attente.
 
 Aujourd’hui : ${today}. Mois suivant : ${MOIS[next.getMonth()]} ${next.getFullYear()} (identifiant p${next.getFullYear()}${String(next.getMonth() + 1).padStart(2, '0')}).
 Utilisateur : ${email}. Page ouverte : ${path}${where ? ` (stratégie de ${monthLabel(where)}, id ${where})` : ''}${batch ? ` (batch ${batch})` : ''}. « Ce mois-ci », « ce batch » renvoient à cette page quand c’est cohérent.
@@ -444,7 +520,7 @@ Utilisateur : ${email}. Page ouverte : ${path}${where ? ` (stratégie de ${month
 Règles :
 - Réponds en français, de façon directe et concise. Markdown léger : titres courts, listes, tableaux pour comparer. Pas de remplissage.
 - Appuie-toi uniquement sur les données des outils. N’invente aucun chiffre ; si une donnée manque, dis-le. Pour les performances (vues, portée, interactions, taux d’engagement, enregistrements, nouveaux abonnés), utilise statistiques_performance (données Buffer : agrégats 30 j vs 30 j précédents par réseau, et métriques de chaque post publié avec son format et son accroche). Croise-les avec les formats, piliers et sujets pour dégager ce qui marche ; si l’outil dit que ce n’est pas disponible, dis-le et analyse ce que tu peux (volumes, formats, régularité, avancement).
-- Mets des liens internes vers les pages concernées : [Février 2027](/strategie/p202702), [nom du batch](/batchs/<id>), [Réglages](/reglages).
+- Mets des liens internes vers les pages concernées : [Février 2027](/strategie/p202702), [nom du batch](/batchs/<id>), [Labo](/labo), [Réglages](/reglages).
 - Actions : quand l’utilisateur demande un changement, appelle directement l’outil d’action correspondant ; le studio lui demandera de confirmer avant d’exécuter. Ne dis jamais qu’une action est faite avant d’avoir reçu son résultat. Si une action est annulée, ne la relance pas.
 - Avant de proposer d’écarter ou de modifier des propositions, lis le mois pour avoir les bons identifiants.
 - Pour écrire des accroches ou des légendes : ton Luma (chaleureux, complice, jamais culpabilisant, tutoiement), un mot en *italique* dans l’accroche.`;
