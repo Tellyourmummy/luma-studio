@@ -6,7 +6,8 @@ import { Layers, download, isAnimated, itemFolder, itemImages, loadLayers, slide
 import { PRESETS, animFrame, animTotal, type Layer } from '@/lib/anim';
 import { fmtDate, isHttps, isVertical, isVideoType, plain } from '@/lib/constants';
 import { supabase } from '@/lib/supabase/client';
-import type { Item } from '@/lib/types';
+import type { Item, Missing } from '@/lib/types';
+import { useLaunch } from './Launch';
 
 type Url = (p?: string | null) => string | null;
 
@@ -52,6 +53,7 @@ export function ItemDetail({ item: i, url, onClose, onStudio }: { item: Item; ur
         ))}
       </div>
       {(i.rubrique || i.decisions.length > 0) && <div><h3 style={{ fontSize: 18, marginBottom: 8 }}>Choix de Claude</h3><div className="pre">{[i.rubrique ? `Rubrique : ${i.rubrique}` : '', ...i.decisions].filter(Boolean).join('\n')}</div></div>}
+      {(i.missing ?? []).some((m) => !m.integrated_at) && <MissingPanel item={i} url={url} onDone={onClose} />}
       {i.error && <div className="errbox">{i.error}</div>}
       <div><h3 style={{ fontSize: 18, marginBottom: 8 }}>{i.network === 'pinterest' ? 'Titre et description' : 'Légende'}</h3><div className="pre">{i.caption}</div>{i.notes && <p className="note">Consignes : {i.notes}</p>}</div>
       <form onSubmit={sendRevision} style={{ display: 'grid', gap: 10 }}>
@@ -155,5 +157,89 @@ export function VideoStudio({ item: i, url, onClose }: { item: Item; url: Url; o
         </div>
       </div>
     </Dialog>
+  );
+}
+
+// ------------------------------------------------------------------ visuels à fournir
+const KIND: Record<Missing['kind'], string> = { livre: 'Livre', produit: 'Produit', logo: 'Logo', capture: 'Capture', photo: 'Photo', autre: 'Visuel' };
+const INFO_LABEL: Record<string, string> = { titre: 'Titre', auteur: 'Auteur·rice', editeur: 'Éditeur', annee: 'Année', isbn: 'ISBN', marque: 'Marque', lien: 'Lien' };
+const ACCEPT = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX = 15 * 1024 * 1024;
+
+/** Ce que Claude attend de l'équipe pour finir la créa, avec dépôt du fichier et renvoi en génération. */
+export function MissingPanel({ item: i, url, onDone }: { item: Item; url: Url; onDone: () => void }) {
+  const toast = useToast();
+  const { launch, dialog } = useLaunch();
+  const [list, setList] = useState<Missing[]>(i.missing ?? []);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [local, setLocal] = useState<Record<string, string>>({});
+  useEffect(() => setList(i.missing ?? []), [i.missing]);
+  const todo = list.filter((m) => !m.integrated_at);
+  const allThere = todo.length > 0 && todo.every((m) => m.file);
+
+  async function save(next: Missing[]) {
+    const { error } = await supabase().from('items').update({ missing: next }).eq('id', i.id);
+    if (error) throw new Error(error.message);
+    setList(next);
+  }
+  async function upload(m: Missing, f: File | undefined) {
+    if (!f) return;
+    if (!ACCEPT.includes(f.type)) return toast('Format accepté : JPEG, PNG ou WebP.');
+    if (f.size > MAX) return toast('Fichier trop lourd (15 Mo maximum).');
+    setBusy(m.id);
+    try {
+      const ext = f.type === 'image/png' ? 'png' : f.type === 'image/webp' ? 'webp' : 'jpg';
+      const path = `missing/${i.id}/${m.id}-${Date.now()}.${ext}`;
+      const { error } = await supabase().storage.from('media').upload(path, f, { upsert: true, contentType: f.type });
+      if (error) throw new Error(error.message);
+      const { data: auth } = await supabase().auth.getUser();
+      await save(list.map((x) => (x.id === m.id ? { ...x, file: path, uploaded_at: new Date().toISOString(), uploaded_by: auth.user?.id ?? null } : x)));
+      setLocal((o) => ({ ...o, [m.id]: URL.createObjectURL(f) }));
+      toast('Visuel déposé.');
+    } catch (e) { toast('Dépôt impossible : ' + (e as Error).message); }
+    setBusy(null);
+  }
+  async function send(andLaunch: boolean) {
+    setBusy('send');
+    const revision = `Intégrer ${todo.length > 1 ? 'les visuels fournis' : 'le visuel fourni'} par l’équipe : ${todo.map((m) => `${m.label}${m.slide ? ` (slide ${m.slide})` : ''}`).join(' ; ')}.`;
+    const { error } = await supabase().from('items').update({ status: 'a_reprendre', revision, error: null }).eq('id', i.id);
+    setBusy(null);
+    if (error) return toast('Enregistrement impossible : ' + error.message);
+    if (andLaunch) await launch({ kind: 'batch', mode: 'batch', targets: [i.batch_id] });
+    else toast('Envoyé à Claude : lance la génération du batch pour l’intégrer.');
+    onDone();
+  }
+
+  return (
+    <section className="missing" aria-label="Visuels à fournir">
+      <h3>Visuel{todo.length > 1 ? 's' : ''} à fournir</h3>
+      <p className="note" style={{ margin: 0 }}>Claude ne peut pas inventer ce visuel : dépose le fichier, il l’intégrera à la place de l’emplacement réservé.</p>
+      {todo.map((m) => {
+        const src = local[m.id] ?? (m.file ? url(m.file) : null);
+        const infos = Object.entries(m.infos ?? {}).filter(([, v]) => v);
+        return (
+          <div key={m.id} className="misscard">
+            <div className="missinfo">
+              <div className="acts" style={{ gap: 6 }}><span className="chip">{KIND[m.kind] ?? 'Visuel'}</span><b>{m.label}</b>{m.slide ? <span className="note">slide {m.slide}</span> : null}</div>
+              {infos.length > 0 && <dl>{infos.map(([k, v]) => <div key={k}><dt>{INFO_LABEL[k] ?? k}</dt><dd>{v}</dd></div>)}</dl>}
+              {m.consignes && <p className="note" style={{ margin: 0 }}>{m.consignes}</p>}
+            </div>
+            <label className={`missdrop${src ? ' has' : ''}`}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); upload(m, e.dataTransfer.files?.[0]); }}>
+              {src ? <img src={src} alt={`Visuel déposé : ${m.label}`} /> : <span>{busy === m.id ? 'Envoi…' : <>Glisse le fichier ici<br /><u>ou choisis-le</u></>}</span>}
+              <input type="file" accept={ACCEPT.join(',')} className="vh" onChange={(e) => upload(m, e.target.files?.[0])} disabled={busy === m.id} />
+              {src && <em>Remplacer</em>}
+            </label>
+          </div>
+        );
+      })}
+      <div className="acts">
+        <button type="button" className="pri" disabled={!allThere || !!busy} onClick={() => send(true)}>Envoyer à Claude et lancer la génération</button>
+        <button type="button" disabled={!allThere || !!busy} onClick={() => send(false)}>Envoyer sans lancer</button>
+        {!allThere && <span className="note">Dépose {todo.length > 1 ? 'tous les visuels' : 'le visuel'} pour continuer.</span>}
+      </div>
+      {dialog}
+    </section>
   );
 }

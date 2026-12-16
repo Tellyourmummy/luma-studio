@@ -169,8 +169,14 @@ async function makeBlock(b, tone, ctx) {
     case 'image': {
       const r = figma.createRectangle(); r.name = 'Photo'; r.resize(b.w || 600, b.h || 600);
       r.cornerRadius = b.radius ?? 20;
-      r.fills = b.hash ? [{ type:'IMAGE', imageHash:b.hash, scaleMode:'FILL' }] : [{ type:'SOLID', color:{ r:0.64, g:0.58, b:0.51 } }];
-      if (!b.hash && b.prompt) ctx.photos.push({ slide: ctx.slideName, targetId: null, node: r, prompt: b.prompt, w: r.width, h: r.height });
+      r.fills = b.hash ? [{ type:'IMAGE', imageHash:b.hash, scaleMode: b.fit ? 'FIT' : 'FILL' }] : [{ type:'SOLID', color:{ r:0.64, g:0.58, b:0.51 } }];
+      // { type:'image', missing:'Couverture du livre', w, h } : emplacement réservé à un visuel fourni par l'équipe
+      if (!b.hash && b.missing) {
+        r.name = 'Visuel à fournir — ' + b.missing;
+        r.fills = paletteFill('abricot', 0.45); r.strokes = paletteFill('caramelClair'); r.strokeWeight = 3; r.dashPattern = [14, 10];
+        ctx.missing.push({ slide: ctx.slideName, node: r, label: b.missing, w: r.width, h: r.height });
+      }
+      if (!b.hash && !b.missing && b.prompt) ctx.photos.push({ slide: ctx.slideName, targetId: null, node: r, prompt: b.prompt, w: r.width, h: r.height });
       return r;
     }
     case 'spacer': { const f = figma.createFrame(); f.name = 'Espace'; f.fills = []; f.resize(1, b.h || 40); return f; }
@@ -324,7 +330,7 @@ function recipe(s, fmt) {
     case 'R10': return { fond:'Photo', els:[ { x:428, y:1272, anchor:'bottom', blocks:[{ type:'glass', overline:s.overline, title:s.title }] } ] };
     case 'R11': return { fond:'Crème', els:[
       { x:72, y:75, w:936, gap:12, blocks:[...ov, T(s.title, s.titleSize || 'L')] },
-      { x:72, w:936, after:0, dy:56, align:'CENTER', blocks:[{ type:'image', w:s.imageW || 620, h:s.imageH || 640, radius:20, prompt:s.imagePrompt, hash:s.imageHash }] },
+      { x:72, w:936, after:0, dy:56, align:'CENTER', blocks:[{ type:'image', w:s.imageW || 620, h:s.imageH || 640, radius:s.imageRadius ?? 20, prompt:s.imagePrompt, hash:s.imageHash, missing:s.imageMissing, fit:s.imageFit }] },
       ...(s.body ? [{ x:72, w:936, after:1, dy:40, align:'CENTER', blocks:[{ type:'text', style:'texteM', text:s.body }] }] : []) ] };
     case 'R12': return { fond:'Espresso', els:[
       { x:72, w:936, y:640, anchor:'center', align:'CENTER', gap:30, blocks:[...ov, T(s.title, s.titleSize || 'S'), { type:'spacer', h:80 }, { type:'button', label:s.button || 'Commencer Luma' }] },
@@ -403,7 +409,7 @@ async function lumaBuild(SPEC) {
   else if (page.children.length) y0 = Math.max(...page.children.map(n => n.y + n.height)) + 300;
   const sec = figma.createSection(); sec.name = P.name; page.appendChild(sec);
   sec.x = 0; sec.y = y0;
-  const ctx = { photos: [], slideName: '' };
+  const ctx = { photos: [], missing: [], slideName: '' };
   const slides = [];
   for (let i = 0; i < P.slides.length; i++) {
     const s = P.slides[i];
@@ -452,7 +458,9 @@ async function lumaBuild(SPEC) {
   // les photos des blocs "image" n'ont un id qu'après insertion
   const photos = ctx.photos.map(p => ({ slide: p.slide, targetId: p.targetId || (p.node && p.node.id), prompt: p.prompt, w: p.w, h: p.h }));
   const check = SPEC.check === false ? [] : await lumaCheck(slides.map(x => x.id), P.format);
-  return { pageId: page.id, sectionId: sec.id, slides, photos, warnings: ctx.warnings || [], check };
+  // emplacements réservés aux visuels fournis par l'équipe (target = calque à remplir plus tard)
+  const missing = ctx.missing.map(m => ({ slide: m.slide, target: m.node.id, label: m.label, w: m.w, h: m.h }));
+  return { pageId: page.id, sectionId: sec.id, slides, photos, missing, warnings: ctx.warnings || [], check };
 }
 
 // ---------------------------------------------------------------- empreinte d'une slide (variété, rapport créatif)

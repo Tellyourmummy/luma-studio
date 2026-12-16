@@ -85,7 +85,8 @@ export type Item = {
   notes: string | null;
   proposal_id: string | null;
   animated: boolean | null;
-  status: 'en_attente' | 'a_reprendre' | 'en_cours' | 'pret' | 'erreur';
+  status: 'en_attente' | 'a_reprendre' | 'en_cours' | 'pret' | 'visuel_manquant' | 'erreur';
+  missing?: Missing[];
   error: string | null;
   revision: string | null;
   rubrique: string | null;
@@ -190,4 +191,19 @@ export type LabRun = {
   started_at: string | null;
   finished_at: string | null;
   created_at: string;
+};
+
+/** Visuel que seule l'équipe peut fournir (couverture de livre, produit, logo partenaire…). */
+export type Missing = {
+  id: string;
+  kind: 'livre' | 'produit' | 'logo' | 'capture' | 'photo' | 'autre';
+  label: string;
+  slide?: number;
+  target?: string;
+  infos?: Record<string, string>;
+  consignes?: string;
+  file?: string | null;
+  uploaded_at?: string | null;
+  uploaded_by?: string | null;
+  integrated_at?: string | null;
 };

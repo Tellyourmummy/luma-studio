@@ -138,9 +138,11 @@ export default function Dashboard() {
       const its = items.filter((i) => i.batch_id === bt.id);
       const err = its.filter((i) => i.status === 'erreur').length;
       const redo = its.filter((i) => i.status === 'a_reprendre').length;
+      const miss = its.filter((i) => i.status === 'visuel_manquant').length;
       const vids = its.filter((i) => i.status === 'pret' && (i.type === 'reel' || i.type === 'video') && !(i.videos ?? []).length && (i.date_iso ?? '9') >= today).length;
       if (err) t.push({ id: `berr-${bt.id}`, level: 'urgent', href: `/batchs/${bt.id}`, cta: 'Corriger', label: <>{err} contenu{err > 1 ? 's' : ''} en erreur</>, detail: bt.name });
       if (redo && bt.status !== 'demande' && bt.status !== 'en_cours') t.push({ id: `bredo-${bt.id}`, level: 'normal', href: `/batchs/${bt.id}`, cta: 'Relancer', label: <>{redo} contenu{redo > 1 ? 's' : ''} à reprendre</>, detail: `${bt.name} · relance la génération du batch.` });
+      if (miss) t.push({ id: `bmiss-${bt.id}`, level: 'normal', href: `/batchs/${bt.id}`, cta: 'Déposer', label: <>{miss} visuel{miss > 1 ? 's' : ''} à fournir</>, detail: `${bt.name} · couverture de livre, produit… Claude l’intègre ensuite.` });
       if (vids) t.push({ id: `bvid-${bt.id}`, level: 'normal', href: `/batchs/${bt.id}`, cta: 'Générer', label: <>{vids} vidéo{vids > 1 ? 's' : ''} à générer</>, detail: `${bt.name} · studio vidéo.` });
     }
     if (bufferOn) {
@@ -159,7 +161,7 @@ export default function Dashboard() {
     }
     if (slack === false) t.push({ id: 'setup-slack', level: 'setup', href: '/reglages#slack', cta: 'Brancher', label: <>Brancher les alertes Slack</> });
     const failed = runs.filter((r) => (r.status === 'erreur' || r.status === 'non_configure') && Date.now() - new Date(r.created_at).getTime() < 3 * 86_400_000).slice(0, 1);
-    for (const r of failed) t.push({ id: `run-${r.id}`, level: 'urgent', href: r.kind === 'batch' ? `/batchs/${r.targets[0]}` : `/strategie/${r.targets[0]}`, cta: 'Voir', label: <>Un lancement de Claude n’a pas abouti</>, detail: r.error ?? undefined });
+    for (const r of failed) t.push({ id: `run-${r.id}`, level: 'urgent', href: r.kind === 'batch' ? `/batchs/${r.targets[0]}` : r.kind === 'labo' ? '/labo' : `/strategie/${r.targets[0]}`, cta: 'Voir', label: <>Un lancement de Claude n’a pas abouti</>, detail: r.error ?? undefined });
     const order = { urgent: 0, normal: 1, setup: 2 };
     return t.sort((a, b) => order[a.level] - order[b.level]);
   }, [plans, proposals, batches, items, runs, settings, slack, bufferOn]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -9,7 +9,7 @@
 | Témoignage | Post simple ou carrousel | R08 (→ R05 → R12) | “Une vraie *réussite*” |
 | Les conseils des coachs | Carrousel | R10 → R05 × n → R12 | Les conseils *de nos coachs* |
 | Question débat | Post simple | R09 | Votre pire *date ?* |
-| Livre du mois | Carrousel 2–3 slides | R02 (surtitre = mois) → R11 (couverture du livre, `imageHash`) | Notre livre *du mois* |
+| Livre du mois | Carrousel 2–3 slides | R02 (surtitre = mois) → R11 (couverture du livre : **visuel à fournir** par l'équipe, voir `batch.md`) | Notre livre *du mois* |
 | Signes astro | Carrousel | CUSTOM fond Photo ciel étoilé + 1 slide par signe | Les signes astro *en amour* |
 | Présentation d'un module | Carrousel | R01/R02 → R04 × paliers → R12 | À la découverte *d'un module* |
 | Présentation plateforme / features | Carrousel | R01 → R11 × n (captures de l'app) → R12 | À la découverte *de Luma* |
