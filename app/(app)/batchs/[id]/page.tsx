@@ -7,6 +7,7 @@ import { useLaunch } from '@/components/Launch';
 import { DeleteBatchDialog } from '@/components/DeleteBatch';
 import { resetBatch } from '@/lib/batches';
 import { ItemDetail, VideoStudio } from '@/components/ItemDialogs';
+import { BatchVideosButton } from '@/components/BatchVideos';
 import { Layers, Preview, batchZip, isAnimated, itemImages, itemPaths } from '@/components/media';
 import { useLive, useSignedUrls } from '@/lib/hooks';
 import { NETWORKS, ST, fmtDate, isHttps, isVertical, norm, plain, type Network } from '@/lib/constants';
@@ -73,6 +74,7 @@ export default function BatchPage() {
       <Bar crumb={<><Link href="/batchs">Batchs</Link>{b.plan_id && <> · <Link href={`/strategie/${b.plan_id}`}>depuis la stratégie</Link></>}</>} title={<>{b.name} <Status s={b.status} /></>}>
         {figmaPage && <a className="btn" href={figmaPage} target="_blank" rel="noopener noreferrer">Figma ↗</a>}
         {b.plan_id && <Link className="btn" href={`/publication?mois=${b.plan_id}`}>Publication</Link>}
+        <BatchVideosButton items={items} url={url} />
         <button type="button" disabled={!items.some((i) => i.status === 'pret')} onClick={() => batchZip(b.name, items, (m) => toast(m, 60000)).then(() => toast('ZIP prêt.'))}>ZIP des images</button>
         <ConfirmButton className="" label="Tout regénérer ?" onConfirm={() => resetBatch(b.id).then(() => toast('Tous les contenus sont à regénérer. Lance la génération.'), (e) => toast('Impossible : ' + e.message))}>Tout regénérer</ConfirmButton>
         <button type="button" className="danger" onClick={() => setDel(true)}>Supprimer</button>
