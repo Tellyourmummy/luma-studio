@@ -214,7 +214,7 @@ function PublicationPage() {
                         : iss ? <Status s={iss.code === 'a_produire' || iss.code === 'pas_pret' ? 'en_attente' : 'a_reprendre'} label={iss.label} />
                         : <Status s="proposee" label="Prêt à planifier" />}
                       {i?.buffer_status === 'erreur' && i.buffer_error && <div className="note err">{i.buffer_error}</div>}
-                      {i?.buffer_status !== 'erreur' && iss && i?.buffer_status == null && iss.code === 'video' && <div className="note">Studio vidéo du batch</div>}
+                      {i && i.buffer_status !== 'erreur' && iss && i.buffer_status == null && iss.code === 'video' && <Link className="note sub" href={`/batchs/${i.batch_id}`}>Générer les vidéos dans le batch</Link>}
                     </td>
                     <td className="nowrap">
                       {post?.external_link && <a className="btn sm ghost" href={post.external_link} target="_blank" rel="noopener noreferrer" title="Voir la publication"><ExternalLink size={14} /></a>}

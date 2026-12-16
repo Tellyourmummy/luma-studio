@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Muxer, ArrayBufferTarget } from 'mp4-muxer';
 import { Dialog, Ital, NetTag, Status, TypeTag, useToast } from './ui';
 import { Layers, download, isAnimated, itemFolder, itemImages, loadLayers, slidePng } from './media';
 import { PRESETS, animFrame, animTotal, type Layer } from '@/lib/anim';
-import { fmtDate, isHttps, isVertical, isVideoType, plain } from '@/lib/constants';
+import { encodeMp4, saveVideo, defaultDuration } from '@/lib/video';
+import { fmtDate, isHttps, isVertical, plain } from '@/lib/constants';
 import { supabase } from '@/lib/supabase/client';
 import type { Item, Missing } from '@/lib/types';
 import { useLaunch } from './Launch';
@@ -69,7 +69,7 @@ export function VideoStudio({ item: i, url, onClose }: { item: Item; url: Url; o
   const cv = useRef<HTMLCanvasElement>(null);
   const [L, setL] = useState<Layer[] | null>(null);
   const [preset, setPreset] = useState<'doux' | 'dyn'>((i.preset as 'doux' | 'dyn') || 'doux');
-  const [D, setD] = useState(isVideoType(i.type) ? 3.5 : 4);
+  const [D, setD] = useState(defaultDuration(i));
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(0);
   const [msg, setMsg] = useState('Chargement des calques…');
@@ -103,39 +103,14 @@ export function VideoStudio({ item: i, url, onClose }: { item: Item; url: Url; o
   async function exportMp4() {
     if (!L || !cv.current) return;
     st.current.playing = false; setPlaying(false); st.current.exporting = true;
-    const ctx = cv.current.getContext('2d')!;
     try {
-      const fps = 30;
-      const cfg: VideoEncoderConfig = { codec: 'avc1.640028', width: W, height: H, bitrate: 8e6, framerate: fps };
-      if (!('VideoEncoder' in window) || !(await VideoEncoder.isConfigSupported(cfg)).supported) throw new Error('Ton navigateur ne sait pas encoder le MP4 (H.264). Utilise Chrome, Edge ou un Safari récent.');
-      const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H }, fastStart: 'in-memory' });
-      let encErr: unknown = null;
-      const enc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { encErr = e; } });
-      enc.configure(cfg);
-      const n = Math.ceil(total * fps);
-      for (let f = 0; f < n; f++) {
-        if (st.current.stop) throw new Error('Export annulé.');
-        if (encErr) throw encErr;
-        animFrame(ctx, L, W, H, f / fps, PRESETS[preset], D);
-        const vf = new VideoFrame(cv.current, { timestamp: Math.round((f * 1e6) / fps), duration: Math.round(1e6 / fps) });
-        enc.encode(vf, { keyFrame: f % 60 === 0 });
-        vf.close();
-        if (enc.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 8));
-        if (f % 10 === 0) { setPct(Math.round((f / n) * 100)); await new Promise((r) => setTimeout(r, 0)); }
-      }
-      await enc.flush();
-      muxer.finalize();
-      const out = new Blob([muxer.target.buffer], { type: 'video/mp4' });
-      setPct(100);
+      const out = await encodeMp4({ layers: L, W, H, preset, D, canvas: cv.current, onProgress: setPct, stopped: () => st.current.stop });
       setMsg(`Vidéo prête (${(out.size / 1048576).toFixed(1)} Mo).`);
       download(`${itemFolder(i)}-${preset}.mp4`, out);
-      const path = `videos/${i.id}/${Date.now()}-${preset}.mp4`;
-      const up = await supabase().storage.from('media').upload(path, out, { contentType: 'video/mp4' });
-      if (!up.error) {
-        const videos = [...i.videos, { path, preset: PRESETS[preset].label, duration: D, created_at: new Date().toISOString() }];
-        await supabase().from('items').update({ videos, animated: true, preset }).eq('id', i.id);
-        setMsg((m) => m + ' Copie gardée dans l’item : elle sert d’aperçu dans la grille.');
-      }
+      try {
+        await saveVideo(i, out, preset, D);
+        setMsg((m) => m + ' Copie gardée dans l’item : elle sert d’aperçu dans la grille et pour la publication.');
+      } catch { /* le téléchargement a quand même eu lieu */ }
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
       toast('Export interrompu.');

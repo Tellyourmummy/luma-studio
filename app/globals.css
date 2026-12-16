@@ -457,3 +457,15 @@ tr.rowlink:hover td{background:#FBFAF8}
 .steps>li::before{counter-increment:step;content:counter(step);position:absolute;left:0;top:-1px;width:24px;height:24px;border-radius:50%;background:var(--warnbg);color:var(--car);font-weight:600;font-size:13px;display:grid;place-items:center}
 .steps .md ol,.steps .md ul{padding-left:18px}
 .testcard .acts{margin:0}
+
+/* ---------- vidéos du batch ---------- */
+.vlist{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px}
+.vlist li{display:grid;grid-template-columns:auto minmax(0,1fr) 220px;gap:12px;align-items:center;padding:8px 10px;border-radius:8px;font-size:13px}
+.vlist li.encours{background:#FFF9F1}
+.vlist li.ok{background:var(--okbg)}
+.vlist .vtags{display:flex;gap:4px}
+.vlist .vhook{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vlist .vstate{display:grid;gap:4px;justify-items:start}
+.vlist .vstate .vbar{width:100%}
+.vlist .ok{color:var(--ok);font-weight:500}
+@media (max-width:720px){.vlist li{grid-template-columns:1fr}}
