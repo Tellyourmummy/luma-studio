@@ -133,6 +133,7 @@ export type Settings = {
   lab_auto?: boolean;
   lab_day?: number;
   lab_count?: number;
+  evol_approvers?: string[];
   updated_at: string;
 };
 
@@ -207,3 +208,34 @@ export type Missing = {
   uploaded_by?: string | null;
   integrated_at?: string | null;
 };
+
+/* ------------------------------------------------------------ recommandations (évolutions du studio) */
+export type EvolMessage = { by: 'equipe' | 'claude'; name: string; text: string; at: string };
+export type Evolution = {
+  id: string;
+  kind: 'fonctionnalite' | 'skill' | 'correction' | 'retour' | 'autre';
+  title: string | null;
+  request: string;
+  status: 'nouvelle' | 'en_cours' | 'a_preciser' | 'a_valider' | 'en_ligne' | 'refusee' | 'erreur';
+  messages: EvolMessage[];
+  summary: string | null;
+  test_steps: string | null;
+  migration: string | null;
+  branch: string | null;
+  pr_number: number | null;
+  pr_url: string | null;
+  head_sha: string | null;
+  preview_url: string | null;
+  target_version: number | null;
+  version: number | null;
+  error: string | null;
+  requested_by: string | null;
+  decided_by: string | null;
+  requested_at: string;
+  started_at: string | null;
+  ready_at: string | null;
+  merged_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type Version = { n: number; pr: number; title: string; merged_at: string; sha: string | null; branch: string; author: string | null; url: string };

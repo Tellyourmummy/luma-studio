@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useToast } from '@/components/ui';
 
-type State = { configured: boolean; hint: string | null; app_url: string | null; on_strategy: boolean; on_design: boolean; on_publication?: boolean };
+type State = { configured: boolean; hint: string | null; app_url: string | null; on_strategy: boolean; on_design: boolean; on_publication?: boolean; on_evolution?: boolean };
 
 async function call(method: 'GET' | 'POST' | 'PUT', body?: unknown) {
   const res = await fetch('/api/slack', { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
@@ -80,6 +80,13 @@ export default function SlackSettings() {
                   <input type="checkbox" role="switch" disabled={!st.configured || !!busy} checked={st.on_publication} onChange={(e) => save({ on_publication: e.target.checked }, 'sw')} />
                   <span className="track" aria-hidden="true"><span /></span>
                   Publication : tous les contenus retenus du mois sont planifiés sur Buffer
+                </label>
+              )}
+              {st.on_evolution !== undefined && (
+                <label className="switch">
+                  <input type="checkbox" role="switch" disabled={!st.configured || !!busy} checked={st.on_evolution} onChange={(e) => save({ on_evolution: e.target.checked }, 'sw')} />
+                  <span className="track" aria-hidden="true"><span /></span>
+                  Recommandations : version de test prête, question de Claude, mise en ligne
                 </label>
               )}
             </div>

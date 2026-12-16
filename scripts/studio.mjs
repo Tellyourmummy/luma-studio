@@ -19,7 +19,7 @@
 //   item:set <itemId> <fichier.json>
 //   upload <fichier local> <chemin dans le bucket media>
 //   download <chemin dans le bucket media> <fichier local>   (visuels déposés par l'équipe : items.missing[].file)
-//   run:done <strategie|batch|labo> <cible> <termine|erreur> [message]
+//   run:done <strategie|batch|labo|evolution> <cible> <termine|erreur> [message]
 //
 // Labo de modèles et variété :
 //   layouts [--format post|story|tiktok|pin]   modèles VALIDÉS (spec complète, à passer à lumaBuild en SPEC.layouts)
@@ -28,6 +28,12 @@
 //   lab:context <runId>                  run + tous les modèles (statut, commentaires) + rapport + prochain code libre
 //   lab:run:set <runId> <fichier.json>   statut du run (en_cours, a_valider, erreur), figma_page_url, error…
 //   lab:propose <runId> <fichier.json>   enregistre les modèles proposés (tableau) ; code attribué s'il manque
+//
+// Recommandations (routine « Évolutions ») :
+//   evol <id>                            la demande (texte, échanges, branche, statut)
+//   evol:set <id> <fichier.json>         status (en_cours|a_preciser|a_valider|erreur), title, summary, test_steps, migration,
+//                                        branch, pr_number, pr_url, head_sha, error, started_at, ready_at
+//   evol:message <id> <fichier.txt>      ajoute un message de Claude au fil (questions, réponses, explications)
 
 import { readFile, writeFile } from 'node:fs/promises';
 import { extname } from 'node:path';
@@ -68,6 +74,7 @@ const PLAN_FIELDS = ['name', 'status', 'summary', 'objectives', 'pillars', 'rhyt
 const PROP_FIELDS = ['network', 'date', 'time', 'type', 'format', 'pillar', 'trend', 'hook', 'objective', 'caption', 'notes', 'topic_id'];
 const ITEM_FIELDS = ['status', 'error', 'rubrique', 'decisions', 'figma_url', 'figma_page_url', 'slides', 'videos', 'animated', 'hook', 'revision', 'preset', 'layouts', 'fingerprint', 'missing'];
 const LAYOUT_FIELDS = ['code', 'name', 'description', 'format', 'role', 'networks', 'fields', 'spec', 'sample', 'stress', 'preview_url', 'figma_url'];
+const EVOL_FIELDS = ['status', 'title', 'summary', 'test_steps', 'migration', 'branch', 'pr_number', 'pr_url', 'head_sha', 'error', 'started_at', 'ready_at'];
 const RUN_FIELDS = ['status', 'title', 'figma_page_url', 'error', 'started_at', 'finished_at', 'count'];
 const BATCH_FIELDS = ['status', 'started_at', 'finished_at', 'item_count'];
 const pick = (o, keys) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => keys.includes(k)));
@@ -269,9 +276,37 @@ switch (cmd) {
     out({ run: id, codes: rows.map((r) => r.code) });
     break;
   }
+  case 'evol': {
+    const id = checkId(args[0], /^e\d{3,6}$/, 'Demande');
+    const [e] = await rest('GET', 'evolutions', `id=${eq(id)}&select=*`);
+    if (!e) fail(`Demande ${id} introuvable.`);
+    out({ evolution: e });
+    break;
+  }
+  case 'evol:set': {
+    const id = checkId(args[0], /^e\d{3,6}$/, 'Demande');
+    const data = pick(await readJson(args[1]), EVOL_FIELDS);
+    if (data.status && !['en_cours', 'a_preciser', 'a_valider', 'erreur'].includes(data.status)) fail('Statut invalide : ' + data.status + ' (en_cours, a_preciser, a_valider, erreur). La mise en ligne se fait dans le studio.');
+    if (data.migration && !/^supabase\/migrations\/[\w.-]+\.sql$/.test(data.migration)) fail('migration = chemin du fichier, ex. supabase/migrations/0010_exemple.sql');
+    if (data.branch && !/^claude\/[\w.-]+$/.test(data.branch)) fail('La branche doit commencer par claude/.');
+    await rest('PATCH', 'evolutions', `id=${eq(id)}`, data, 'return=minimal');
+    out({ evolution: id });
+    break;
+  }
+  case 'evol:message': {
+    const id = checkId(args[0], /^e\d{3,6}$/, 'Demande');
+    const text = (await readFile(args[1], 'utf8')).trim();
+    if (!text) fail('Message vide.');
+    const [e] = await rest('GET', 'evolutions', `id=${eq(id)}&select=messages`);
+    if (!e) fail(`Demande ${id} introuvable.`);
+    const messages = [...(e.messages || []), { by: 'claude', name: 'Claude', text: text.slice(0, 8000), at: new Date().toISOString() }];
+    await rest('PATCH', 'evolutions', `id=${eq(id)}`, { messages }, 'return=minimal');
+    out({ evolution: id, messages: messages.length });
+    break;
+  }
   case 'run:done': {
     const [kind, target, status, ...msg] = args;
-    if (!['strategie', 'batch', 'labo'].includes(kind) || !['termine', 'erreur'].includes(status)) fail('Usage : run:done <strategie|batch|labo> <cible> <termine|erreur> [message]');
+    if (!['strategie', 'batch', 'labo', 'evolution'].includes(kind) || !['termine', 'erreur'].includes(status)) fail('Usage : run:done <strategie|batch|labo|evolution> <cible> <termine|erreur> [message]');
     const runs = await rest('GET', 'runs', `kind=${eq(kind)}&targets=cs.{${encodeURIComponent(target)}}&status=in.(envoye,en_cours)&select=id&order=created_at.desc&limit=1`);
     if (runs[0]) await rest('PATCH', 'runs', `id=${eq(runs[0].id)}`, { status, error: msg.join(' ') || null, finished_at: new Date().toISOString() }, 'return=minimal');
     out({ run: runs[0]?.id ?? null });

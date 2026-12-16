@@ -29,7 +29,9 @@ Back-office des réseaux sociaux de Luma : stratégie mensuelle (Instagram, Face
 | `SUPABASE_SERVICE_ROLE_KEY` | clé `service_role` (jamais côté navigateur) |
 | `NEXT_PUBLIC_SITE_URL` | l'adresse Vercel |
 | `CRON_SECRET` | une longue chaîne aléatoire |
-| `ROUTINE_PROD_URL`, `ROUTINE_PROD_TOKEN` | vides pour l'instant (lot 2) |
+| `ROUTINE_PROD_URL`, `ROUTINE_PROD_TOKEN` | Fire URL et jeton de la routine Production (lot 2) |
+| `ROUTINE_EVOL_URL`, `ROUTINE_EVOL_TOKEN` | Fire URL et jeton de la routine Évolutions (lot 3) |
+| `GITHUB_TOKEN` | jeton GitHub limité au dépôt (lot 3, voir « Recommandations et versions ») |
 
 3. **Deploy**. Après chaque ajout ou modification de variable : **Deployments → ⋯ → Redeploy**.
 
@@ -123,5 +125,19 @@ Les alertes partent de la base dès qu'un statut change (stratégie prête / mis
 
 Formats : Instagram et Facebook post et carrousel (album Facebook) 1080×1350, story et reel 1080×1920 ; TikTok vidéo 1080×1920 ; Pinterest épingle 1000×1500.
 
+## Recommandations et versions (lot 3)
+L'équipe (dont l'experte marketing) écrit une demande dans **Recommandations** ; Claude la code sur une branche, ouvre une pull request et prépare une **version de test** Vercel ; on teste, puis **Mettre en ligne**, **Demander des retouches** ou **Refuser**. Rien ne change pour l'équipe avant la mise en ligne. **Versions** liste chaque mise en ligne et permet de revenir à une version précédente.
+
+1. Supabase → **SQL Editor** → colle `supabase/migrations/0009_evolutions.sql` → **Run**.
+2. Routine : claude.ai/code/routines → **New routine** « Luma Studio — Évolutions », en suivant `EVOLUTIONS.md` (même dépôt et même environnement que Production, déclencheur API). Copie la Fire URL et le jeton.
+3. Jeton GitHub : github.com → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token** ; Repository access : *Only select repositories* → `luma-studio` ; Permissions : **Contents** Read and write, **Pull requests** Read and write, **Deployments** Read-only (Metadata est ajouté seul). Durée : 1 an (à renouveler).
+4. Vercel → **Settings → Environment Variables** : `ROUTINE_EVOL_URL`, `ROUTINE_EVOL_TOKEN`, `GITHUB_TOKEN` (Production et Preview) → **Redeploy**.
+5. Studio → **Réglages → Recommandations** : coche qui peut mettre en ligne (personne coché = tout le monde) ; **Réglages → Alertes Slack** : interrupteur « Recommandations ».
+
+- Sans `GITHUB_TOKEN`, tout marche sauf la mise en ligne en un clic (fusionner la pull request sur GitHub puis « C'est en ligne ») et la page Versions.
+- La version de test utilise la **même base de données** que le studio en ligne : tester sur des contenus sans importance. Si Claude a écrit une migration, elle est indiquée (bouton « Afficher le SQL ») et se lance avant de tester ; elle est conçue pour ne rien casser dans la version en ligne.
+- Les versions de test Vercel demandent d'être connecté à Vercel (protection par défaut) : invite l'experte dans l'équipe Vercel, ou désactive la protection des Preview dans Vercel → Settings → Deployment Protection.
+- **Revenir à une version** : Claude prépare une pull request qui annule les versions suivantes, à valider comme une évolution. En urgence : Vercel → Deployments → dernier déploiement qui marchait → **Instant Rollback**.
+
 ## Prochains lots
-- **Lot 3, recommandations et versions** : formulaire de demande d'évolution, routine « Évolutions » qui code la demande sur une branche, version de test Vercel à valider, historique et retour arrière.
+- Rien de prévu : les nouvelles idées passent par **Recommandations**.

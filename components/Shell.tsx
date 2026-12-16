@@ -1,12 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { CalendarDays, FlaskConical, Layers, LayoutDashboard, LogOut, Send, Settings, UserRound, Users } from 'lucide-react';
+import { CalendarDays, FlaskConical, GitPullRequest, History, Layers, LayoutDashboard, LogOut, Send, Settings, UserRound, Users } from 'lucide-react';
 import { ToastProvider } from './ui';
 import { AssistantProvider } from './Assistant';
 import { useLive } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
-import type { Batch, Layout, Plan, Settings as StudioSettings } from '@/lib/types';
+import type { Batch, Evolution, Layout, Plan, Settings as StudioSettings } from '@/lib/types';
 import { firstMonthId, inCalendar } from '@/lib/constants';
 
 const dotColor: Record<string, string> = {
@@ -23,6 +23,8 @@ export default function Shell({ email, children }: { email: string; children: Re
   const { rows: allBatches } = useLive<Batch>('batches', { order: 'created_at', ascending: false });
   const { rows: layouts } = useLive<Layout>('layouts');
   const toValidate = layouts.filter((l) => l.status === 'proposee').length;
+  const { rows: evols } = useLive<Evolution>('evolutions');
+  const evolTodo = evols.filter((e) => e.status === 'a_valider' || e.status === 'a_preciser').length;
   const plans = allPlans.filter((p) => inCalendar(p.id, settings));
   const batches = allBatches.filter((b) => inCalendar(b.plan_id || b.month, settings));
   const now = new Date();
@@ -79,6 +81,8 @@ export default function Shell({ email, children }: { email: string; children: Re
           <Link className="nl" href="/publication" aria-current={here('/publication') ? 'page' : undefined}><Send />Publication</Link>
 
           <div className="sec">Studio</div>
+          <Link className="nl" href="/recommandations" aria-current={here('/recommandations') ? 'page' : undefined}><GitPullRequest />Recommandations{evolTodo > 0 && <span className="ct" title={`${evolTodo} demande(s) qui t’attendent`} style={{ background: 'var(--warnbg)', color: 'var(--warn)' }}>{evolTodo}</span>}</Link>
+          <Link className="nl" href="/versions" aria-current={here('/versions') ? 'page' : undefined}><History />Versions</Link>
           <Link className="nl" href="/reglages" aria-current={here('/reglages') ? 'page' : undefined}><Settings />Réglages</Link>
           <Link className="nl" href="/equipe" aria-current={here('/equipe') ? 'page' : undefined}><Users />Équipe</Link>
 

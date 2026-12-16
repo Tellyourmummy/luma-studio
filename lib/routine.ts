@@ -14,13 +14,13 @@ export type FireResult =
   | { ok: false; reason: 'non_configure' | 'erreur'; message: string };
 
 /**
- * Déclenche la routine Claude Code « Production ».
+ * Déclenche une routine Claude Code : « Production » (créations, stratégie, labo) ou « Évolutions » (code du studio).
  * Pas de nouvel essai automatique : chaque appel réussi crée une nouvelle session (pas d'idempotence).
  */
-export async function fireRoutine(text: string): Promise<FireResult> {
-  const url = process.env.ROUTINE_PROD_URL;
-  const token = process.env.ROUTINE_PROD_TOKEN;
-  if (!url || !token) return { ok: false, reason: 'non_configure', message: 'La routine Production n’est pas encore branchée.' };
+export async function fireRoutine(text: string, which: 'prod' | 'evol' = 'prod'): Promise<FireResult> {
+  const url = which === 'evol' ? process.env.ROUTINE_EVOL_URL : process.env.ROUTINE_PROD_URL;
+  const token = which === 'evol' ? process.env.ROUTINE_EVOL_TOKEN : process.env.ROUTINE_PROD_TOKEN;
+  if (!url || !token) return { ok: false, reason: 'non_configure', message: which === 'evol' ? 'La routine Évolutions n’est pas encore branchée.' : 'La routine Production n’est pas encore branchée.' };
   try {
     const res = await fetch(url, {
       method: 'POST',

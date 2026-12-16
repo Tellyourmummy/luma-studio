@@ -5,6 +5,7 @@ import { MOIS } from '@/lib/constants';
 import { bufferConfigured } from '@/lib/server/buffer';
 import { syncBuffer } from '@/lib/server/buffer-sync';
 import { launchLab } from '@/lib/server/labo';
+import { syncEvolutions } from '@/lib/server/evolutions';
 
 // Appelée chaque matin par Vercel Cron (heure de Madrid) :
 //  • le jour du labo (5 par défaut), lance un run du labo s'il n'y en a pas déjà eu un ce mois-ci ;
@@ -23,6 +24,8 @@ export async function GET(request: Request) {
     try { buffer = await syncBuffer(db, { force: true }); } catch (e) { buffer = { error: e instanceof Error ? e.message : String(e) }; }
   }
 
+  // Recommandations : versions de test et mises en ligne d'après GitHub.
+  await syncEvolutions(db).catch(() => null);
   const { data: settings } = await db.from('settings').select('*').eq('id', 1).single();
   const parts = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Madrid', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date());
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
