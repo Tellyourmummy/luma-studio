@@ -74,6 +74,11 @@ Ouvre un mois dans **Stratégie**, écris un brief court et clique **Lancer la p
 ## Début du calendrier
 Supabase → **SQL Editor** → colle `supabase/migrations/0006_debut_calendrier.sql` → **Run**. Le studio commence en **janvier 2027** (modifiable dans **Réglages → Calendrier et stratégie automatique**) : les mois d'avant sont masqués de la stratégie, des batchs (rangés dans « Archives »), du tableau de bord, de la liste À faire, de la publication et de l'assistant. Rien n'est supprimé.
 
+## Tableaux Pinterest choisis par Claude
+Supabase → **SQL Editor** → colle `supabase/migrations/0010_tableaux_pinterest.sql` → **Run**.
+
+Réglages → Buffer → **Tableau de chaque épingle** : « Claude choisit selon le contenu » (par défaut) ou « Toujours le même tableau ». En automatique, à la planification, Claude lit l'épingle (accroche, légende, rubrique) et la range dans le tableau thématique le plus pertinent du compte Pinterest. Dans **Publication**, chaque épingle affiche son tableau : bouton « Choisir les tableaux Pinterest » pour voir les choix avant de planifier, et liste pour corriger à la main (un choix de l'équipe n'est plus jamais changé par Claude). Utilise la clé `ANTHROPIC_API_KEY` déjà en place (modèle rapide `claude-haiku-5-5`, modifiable avec `ANTHROPIC_FAST_MODEL`). Le tableau de secours sert si le choix automatique est indisponible.
+
 ## Visuels à fournir (livres, produits, logos)
 Supabase → **SQL Editor** → colle `supabase/migrations/0008_visuels_manquants.sql` → **Run**.
 
