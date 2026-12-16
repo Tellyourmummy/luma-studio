@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Bar, Ital, Kpi, NetTag, Seg, Status, TypeTag, useToast } from '@/components/ui';
 import { slideImage } from '@/components/media';
@@ -10,7 +10,7 @@ import { InstaGrid } from '@/components/InstaGrid';
 import { useLive, useSignedUrls } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
 import { firstMonthId, fmtDate, monthFromId, startOf, type Network } from '@/lib/constants';
-import type { BufferPostRow, Item, Plan, Proposal, Settings } from '@/lib/types';
+import type { BufferPostRow, Item, PinBoard, Plan, Proposal, Settings } from '@/lib/types';
 
 type Row = { key: string; date: string | null; time: string | null; network: Network; type: string; format: string; hook: string | null; item?: Item; proposal?: Proposal };
 type Issue = { code: string; label: string } | null;
@@ -49,7 +49,7 @@ function PublicationPage() {
   const asked = params.get('mois');
   const monthId = (asked && asked >= start ? asked : null) || plans.find((p) => p.id >= first && ['converti', 'proposition'].includes(p.status))?.id || first;
   const month = monthFromId(monthId)?.month ?? '';
-  const { rows: items } = useLive<Item>('items', { eq: ['month', month], enabled: !!month });
+  const { rows: items, setRows: setItems } = useLive<Item>('items', { eq: ['month', month], enabled: !!month });
   const { rows: proposals } = useLive<Proposal>('proposals', { eq: ['plan_id', monthId] });
   const { rows: bposts } = useLive<BufferPostRow>('buffer_posts', { order: 'due_at' });
   const url = useSignedUrls(items.flatMap((i) => (i.slides ?? []).flatMap((s) => [s.bg, s.fg])));
@@ -58,6 +58,30 @@ function PublicationPage() {
   const [view, setView] = useState<'liste' | 'grille'>('liste');
   const [run, setRun] = useState<{ done: number; total: number; label: string; errors: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // Pinterest : tableau de chaque épingle (choisi par Claude, modifiable).
+  const pins = items.filter((i) => i.network === 'pinterest');
+  const [boards, setBoards] = useState<{ serviceId: string; name: string }[] | null>(null);
+  const pinMode = cfg.pinterest_board_mode ?? 'auto';
+  useEffect(() => {
+    if (!pins.length || !channels.pinterest || boards) return;
+    fetch('/api/buffer/pin-board').then((r) => r.json()).then((b) => setBoards(b.boards ?? [])).catch(() => setBoards([]));
+  }, [pins.length, channels.pinterest, boards]);
+  const pinLocked = (i: Item) => i.buffer_status === 'planifie' || i.buffer_status === 'publie' || i.buffer_status === 'en_cours';
+  const pinsToChoose = pins.filter((i) => i.status === 'pret' && !i.pin_board && !pinLocked(i));
+  async function setBoard(ids: string[], board: string) {
+    setBusy('pins');
+    let done = 0, errors = 0;
+    for (let k = 0; k < ids.length; k += 40) {
+      const res = await fetch('/api/buffer/pin-board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item_ids: ids.slice(k, k + 40), board }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) { toast(body.error || 'Choix du tableau impossible.'); break; }
+      const got = (body.boards ?? {}) as Record<string, PinBoard | { error: string }>;
+      setItems((list) => list.map((x) => (got[x.id] && !('error' in got[x.id]) ? { ...x, pin_board: got[x.id] as PinBoard } : x)));
+      for (const v of Object.values(got)) { if ('error' in v) errors++; else done++; }
+    }
+    setBusy(null);
+    if (done || errors) toast(board === 'auto' ? `${done} épingle(s) rangée(s) par Claude${errors ? `, ${errors} en erreur` : ''}.` : 'Tableau enregistré.');
+  }
   const stop = useRef(false);
   const uploads = useRef<number[]>([]);
 
@@ -155,6 +179,7 @@ function PublicationPage() {
           {months.map((id) => <option key={id} value={id}>{monthFromId(id)?.month}</option>)}
         </select>
         <button type="button" onClick={sync} disabled={busy === 'sync' || !configured}>{busy === 'sync' ? 'Actualisation…' : 'Actualiser'}</button>
+        {pinMode === 'auto' && channels.pinterest && pinsToChoose.length > 0 && <button type="button" disabled={busy === 'pins'} onClick={() => setBoard(pinsToChoose.map((i) => i.id), 'auto')} title="Claude range chaque épingle dans le tableau le plus pertinent ; tu peux ensuite changer">{busy === 'pins' ? 'Claude choisit…' : `Choisir les tableaux Pinterest (${pinsToChoose.length})`}</button>}
         <button type="button" className="pri" disabled={!configured || !ready.length || !!run} onClick={() => scheduleAll(ready)}>Planifier sur Buffer ({ready.length})</button>
       </Bar>
       <main className="content">
@@ -206,6 +231,17 @@ function PublicationPage() {
                         {thumb ? <img src={thumb} alt="" /> : <span className="ph" />}
                         <span>{r.hook ? <span className="hook"><Ital text={r.hook} /></span> : <span className="note">Sans accroche</span>}
                           {i && <Link className="note sub" href={`/batchs/${i.batch_id}`}>Voir dans le batch</Link>}
+                          {i && i.network === 'pinterest' && channels.pinterest && (
+                            <span className="pinboard" title={i.pin_board?.reason ?? undefined}>
+                              <select aria-label="Tableau Pinterest" value={i.pin_board?.id ?? ''} disabled={pinLocked(i) || busy === 'pins' || !boards}
+                                onChange={(e) => setBoard([i.id], e.target.value || 'auto')}>
+                                <option value="">{pinMode === 'auto' ? 'Tableau : choisi par Claude à la planification' : 'Tableau des réglages'}</option>
+                                {(boards ?? []).map((b) => <option key={b.serviceId} value={b.serviceId}>{b.name}</option>)}
+                                {i.pin_board && !(boards ?? []).some((b) => b.serviceId === i.pin_board!.id) && <option value={i.pin_board.id}>{i.pin_board.name}</option>}
+                              </select>
+                              {i.pin_board && <span className="note">{i.pin_board.by === 'claude' ? 'choisi par Claude' : 'choisi par l’équipe'}</span>}
+                            </span>
+                          )}
                         </span>
                       </div>
                     </td>

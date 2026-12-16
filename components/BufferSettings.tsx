@@ -52,7 +52,7 @@ export default function BufferSettings() {
   async function save() {
     setBusy('save');
     const { data } = await supabase().from('settings').select('buffer').eq('id', 1).maybeSingle();
-    const next = { ...((data?.buffer ?? {}) as BufferCfg), organization_id: cfg.organization_id, channels: cfg.channels ?? {}, pinterest_board: cfg.pinterest_board || undefined, pinterest_link: cfg.pinterest_link?.trim() || undefined };
+    const next = { ...((data?.buffer ?? {}) as BufferCfg), organization_id: cfg.organization_id, channels: cfg.channels ?? {}, pinterest_board: cfg.pinterest_board || undefined, pinterest_board_mode: cfg.pinterest_board_mode ?? 'auto', pinterest_link: cfg.pinterest_link?.trim() || undefined };
     const { error } = await supabase().from('settings').update({ buffer: next }).eq('id', 1);
     setBusy(null);
     if (error) toast('Enregistrement impossible : ' + error.message);
@@ -71,8 +71,9 @@ export default function BufferSettings() {
 
   const channelsFor = (n: Network) => (setup?.channels ?? []).filter((c) => c.service === n);
   const pin = (setup?.channels ?? []).find((c) => c.id === cfg.channels?.pinterest);
-  const dirty = JSON.stringify({ o: cfg.organization_id, c: cfg.channels ?? {}, b: cfg.pinterest_board ?? '', l: cfg.pinterest_link ?? '' })
-    !== JSON.stringify({ o: saved.organization_id, c: saved.channels ?? {}, b: saved.pinterest_board ?? '', l: saved.pinterest_link ?? '' });
+  const dirty = JSON.stringify({ o: cfg.organization_id, c: cfg.channels ?? {}, b: cfg.pinterest_board ?? '', m: cfg.pinterest_board_mode ?? 'auto', l: cfg.pinterest_link ?? '' })
+    !== JSON.stringify({ o: saved.organization_id, c: saved.channels ?? {}, b: saved.pinterest_board ?? '', m: saved.pinterest_board_mode ?? 'auto', l: saved.pinterest_link ?? '' });
+  const auto = (cfg.pinterest_board_mode ?? 'auto') === 'auto';
 
   return (
     <section className="panel" id="buffer">
@@ -121,12 +122,18 @@ export default function BufferSettings() {
                 );
               })}
             </div>
-            {cfg.channels?.pinterest && (
+            {cfg.channels?.pinterest && (<>
               <div className="form">
-                <label>Tableau Pinterest des épingles
+                <label>Tableau de chaque épingle
+                  <select value={cfg.pinterest_board_mode ?? 'auto'} onChange={(e) => setCfg((c) => ({ ...c, pinterest_board_mode: e.target.value as 'auto' | 'fixe' }))}>
+                    <option value="auto">Claude choisit selon le contenu (recommandé)</option>
+                    <option value="fixe">Toujours le même tableau</option>
+                  </select>
+                </label>
+                <label>{auto ? 'Tableau de secours (optionnel)' : 'Tableau des épingles'}
                   {pin?.boards?.length ? (
-                    <select value={cfg.pinterest_board ?? ''} onChange={(e) => setCfg((c) => ({ ...c, pinterest_board: e.target.value }))}>
-                      <option value="" disabled>Choisir…</option>
+                    <select value={cfg.pinterest_board ?? ''} onChange={(e) => setCfg((c) => ({ ...c, pinterest_board: e.target.value || undefined }))}>
+                      <option value="" disabled={!auto}>{auto ? 'Aucun' : 'Choisir…'}</option>
                       {pin.boards.map((b) => <option key={b.serviceId} value={b.serviceId}>{b.name}</option>)}
                     </select>
                   ) : <input value={cfg.pinterest_board ?? ''} placeholder="Identifiant du tableau" onChange={(e) => setCfg((c) => ({ ...c, pinterest_board: e.target.value }))} />}
@@ -135,7 +142,12 @@ export default function BufferSettings() {
                   <input type="url" value={cfg.pinterest_link ?? ''} placeholder="https://luma.coach" onChange={(e) => setCfg((c) => ({ ...c, pinterest_link: e.target.value }))} />
                 </label>
               </div>
-            )}
+              {auto && <p className="note" style={{ margin: 0 }}>
+                À la planification, Claude lit chaque épingle (accroche, légende, rubrique) et la range dans le tableau le plus pertinent
+                {pin?.boards?.length ? <> parmi les {pin.boards.length} tableaux du compte</> : null}. Tu peux voir et changer son choix dans Publication.
+                Le tableau de secours sert seulement si le choix automatique est indisponible.
+              </p>}
+            </>)}
             <div className="acts">
               <button type="button" className="pri" disabled={!dirty || busy === 'save' || !cfg.organization_id} onClick={save}>{busy === 'save' ? 'Enregistrement…' : 'Enregistrer les comptes'}</button>
               <span className="note">Les contenus sont programmés en publication automatique, à la date et l’heure de la stratégie (heure de Madrid).</span>

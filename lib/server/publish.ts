@@ -4,11 +4,14 @@ import { plain } from '@/lib/constants';
 import type { Item } from '@/lib/types';
 import type { Network } from '@/lib/constants';
 import { BufferError, createPost, deletePost, madridToUtc, uploadFromUrl, type CreatePost } from './buffer';
+import { resolveBoard } from './pin-board';
 
 export type BufferCfg = {
   organization_id?: string;
   channels?: Partial<Record<Network, string>>;
   pinterest_board?: string;
+  /** auto (défaut) : Claude choisit le tableau de chaque épingle ; fixe : toujours pinterest_board */
+  pinterest_board_mode?: 'auto' | 'fixe';
   pinterest_link?: string;
   last_sync?: string;
   last_sync_error?: string | null;
@@ -59,7 +62,8 @@ export async function scheduleItem(db: SupabaseClient, itemId: string, paths: st
     if (!ok.length) throw new BufferError('Images introuvables pour ce contenu.', 400);
     files = ok.slice(0, it.network === 'pinterest' ? 1 : 10).map((p, k) => ({ path: p, name: `${it.id}-${k + 1}.${p.split('.').pop()}` }));
   }
-  if (it.network === 'pinterest' && !cfg.pinterest_board) throw new BufferError('Choisis le tableau Pinterest dans Réglages → Buffer.', 400, 'config');
+  // Pinterest : tableau choisi par Claude d'après le contenu (ou par l'équipe), avant tout envoi.
+  const board = it.network === 'pinterest' ? await resolveBoard(db, cfg, it) : null;
 
   await db.from('items').update({ buffer_status: 'en_cours', buffer_error: null }).eq('id', it.id);
   const created: string[] = [];
@@ -94,7 +98,7 @@ export async function scheduleItem(db: SupabaseClient, itemId: string, paths: st
     } else if (it.network === 'tiktok') {
       created.push(await createPost({ channelId, text: cut(text, 2200), dueAt, assets, metadata: { tiktok: { title: cut(hook, 90) } } }));
     } else {
-      created.push(await createPost({ channelId, text: cut(text, 500), dueAt, assets: assets.slice(0, 1), metadata: { pinterest: { boardServiceId: cfg.pinterest_board, title: cut(hook || text, 100), ...(cfg.pinterest_link ? { url: cfg.pinterest_link } : {}) } } }));
+      created.push(await createPost({ channelId, text: cut(text, 500), dueAt, assets: assets.slice(0, 1), metadata: { pinterest: { boardServiceId: board!.id, title: cut(hook || text, 100), ...(cfg.pinterest_link ? { url: cfg.pinterest_link } : {}) } } }));
     }
   } catch (e) {
     for (const id of created) await deletePost(id).catch(() => {});

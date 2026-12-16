@@ -103,12 +103,15 @@ export type Item = {
   buffer_scheduled_at?: string | null;
   layouts?: string[];
   fingerprint?: Fingerprint[];
+  pin_board?: PinBoard | null;
 };
 
 export type BufferCfg = {
   organization_id?: string;
   channels?: Partial<Record<Network, string>>;
   pinterest_board?: string;
+  /** auto (défaut) : Claude choisit le tableau de chaque épingle ; fixe : toujours pinterest_board */
+  pinterest_board_mode?: 'auto' | 'fixe';
   pinterest_link?: string;
   last_sync?: string;
   last_sync_error?: string | null;
@@ -239,3 +242,6 @@ export type Evolution = {
   updated_at: string;
 };
 export type Version = { n: number; pr: number; title: string; merged_at: string; sha: string | null; branch: string; author: string | null; url: string };
+
+/** Tableau Pinterest d'une épingle. */
+export type PinBoard = { id: string; name: string; by: 'claude' | 'equipe'; reason?: string | null };
