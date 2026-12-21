@@ -15,14 +15,14 @@ Décisions de la V2 :
 ```js
 return await lumaBuild({ month:'Décembre 2026', post:{ name:'NN — Carrousel — Laissée en vu', format:'post', caption:CAPTION, slides:[
   { recipe:'CUSTOM', fond:'Photo', overlayLight:true, label:'Couverture', photoPrompt:PROMPT_NUIT, elements:[
-    { x:58, y:-20, blocks:[{ type:'chiffre', value:'Vu.' }] },
+    { x:58, y:-20, decor:true, blocks:[{ type:'chiffre', value:'Vu.' }] },
     { x:72, w:936, after:0, dy:-70, blocks:[{ type:'title', size:'M', text:'Il y a 4 jours.\n*Et toujours rien.*' }] },
-    { y:1238, align:'CENTER', blocks:[{ type:'arrow', w:256 }] } ] },
+    { y:1230, anchor:'bottom', align:'CENTER', blocks:[{ type:'arrow', w:256 }] } ] },
   { recipe:'R05', label:'Recadrage', title:'Arrête de chercher\n*ce que tu as mal fait.*', cards:[
     { kind:'Analyse', label:'Ce que tu te dis', text:'« J’ai dû dire un truc de travers. Si je lui réécris, ça va s’arranger. »' },
     { kind:'Conseil', label:'Ce qui est vrai', text:'Tu n’as rien cassé. Quatre jours de silence, c’est déjà une réponse. Et elle parle de lui, pas de toi.' } ] },
   { recipe:'CUSTOM', fond:'Photo', label:'Action', photoPrompt:PROMPT_TELEPHONE_RETOURNE, elements:[
-    { x:72, y:1270, anchor:'bottom', w:880, gap:8, blocks:[{ type:'title', size:'L', text:'Tu peux arrêter\n*de l’attendre.*' }, { type:'spacer', h:16 }, { type:'text', style:'texteL', text:'Archive la conversation, coupe les notifs. C’est toi qui décides quand l’attente s’arrête.' }] } ] },
+    { x:72, y:1230, anchor:'bottom', w:880, gap:8, blocks:[{ type:'title', size:'L', text:'Tu peux arrêter\n*de l’attendre.*' }, { type:'spacer', h:16 }, { type:'text', style:'texteL', text:'Archive la conversation, coupe les notifs. C’est toi qui décides quand l’attente s’arrête.' }] } ] },
   { recipe:'CUSTOM', fond:'Crème', label:'Elia', elements:[
     { x:72, y:200, w:936, blocks:[{ type:'title', size:'L', text:'Ici, on ne te laisse\n*jamais en vu.*' }] },
     { after:0, dy:72, align:'RIGHT', blocks:[{ type:'bubble', kind:'Envoyée', text:'Il ne répond plus depuis 4 jours…' }] },
@@ -31,7 +31,7 @@ return await lumaBuild({ month:'Décembre 2026', post:{ name:'NN — Carrousel �
   { recipe:'CUSTOM', fond:'Espresso', label:'Fin', elements:[
     { x:72, w:936, y:560, anchor:'center', align:'CENTER', blocks:[{ type:'title', size:'L', text:'Et toi, qu’est-ce qui\n*t’a aidée ?*' }] },
     { x:152, w:776, after:0, dy:110, align:'CENTER', gap:28, blocks:[{ type:'sparkle', kind:'Simple', w:40 }, { type:'text', style:'texteL', text:'Une copine vérifie encore s’il est en ligne ? Envoie-lui ce post. 👀', opacity:0.9 }] },
-    { y:1278, anchor:'bottom', align:'CENTER', blocks:[{ type:'logo', w:170 }] } ] },
+    { y:1230, anchor:'bottom', align:'CENTER', blocks:[{ type:'logo', w:170 }] } ] },
 ] } });
 ```
 Après construction, la slide R05 a été recentrée verticalement (titre + cartes centrés dans la hauteur) : fais-le aussi quand une composition occupe moins des deux tiers de la slide.

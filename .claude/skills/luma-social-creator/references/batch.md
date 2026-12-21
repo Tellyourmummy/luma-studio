@@ -15,10 +15,10 @@ Tu travailles sans personne : décide seul, ne pose aucune question, note tes ch
 | --- | --- | --- | --- | --- |
 | instagram | post seul / carrousel | `post` | 1080×1350 | 1 slide, ou 4 à 6 slides (récit court) |
 | instagram | story (carrousel) | `story` | 1080×1920 | 3 écrans (S0x) |
-| instagram | reel | `story` | 1080×1920 | 3 à 5 scènes pensées pour l'animation, pas de flèche swipe |
+| instagram | reel | `reel` | 1080×1920 | 3 à 5 scènes pensées pour l'animation, pas de flèche swipe ; **zones sûres** : rien d'important au-dessus de y = 250, sous y = 1600 ni à droite de x = 950 |
 | facebook | post seul / carrousel (multi-photos) | `post` | 1080×1350 | comme Instagram ; texte des visuels un peu plus explicite (public plus large), CTA vers les commentaires |
 | facebook | story (carrousel) | `story` | 1080×1920 | 3 écrans, comme Instagram |
-| facebook | reel | `story` | 1080×1920 | 3 à 5 scènes, comme Instagram ; garder le bas de l'écran (sous y = 1600) sans texte important |
+| facebook | reel | `reel` | 1080×1920 | 3 à 5 scènes, comme Instagram (mêmes zones sûres) |
 | tiktok | video | `tiktok` | 1080×1920 | 3 à 5 scènes, accroche en 1re scène, **zones sûres** : rien d'important sous y = 1500 ni à droite de x = 940 ni au-dessus de y = 150 ; format meme bienvenu (POV, attentes/réalité, fausse conversation) ; pas de logo en gros |
 | pinterest | pin | `pin` | 1000×1500 | 1 épingle (P01–P04) : titre lisible en petit, mots-clés du sujet dans le titre, logo discret |
 
@@ -28,7 +28,7 @@ Tu travailles sans personne : décide seul, ne pose aucune question, note tes ch
 2. `batch:set <id>` avec `{"status":"en_cours","started_at":"<ISO>"}`. Garde les contenus `en_attente` / `a_reprendre`, triés par `idx`.
 3. Pour chaque contenu, dans l'ordre :
    a. **Réserve-le** : `item:claim <itemId>`. Refus = déjà pris ou terminé : passe au suivant.
-   b. **Crée** la créa avec la skill (SKILL.md étapes 2 à 7), au format du tableau, en suivant le plan de variété. Pour un modèle du labo : passe-le dans `SPEC.layouts` (uniquement ceux utilisés par ce post, tels que renvoyés par `layouts`) et remplis ses `fields` dans la slide : `{ recipe:'L004', title:'…', items:['…'] }`. Lis `check` (contrôle de charte) : corrige tout écart avant d'exporter. Page Figma = `item.month` ; section `JJ/MM — Réseau — Type — Sujet` (Réseau en clair : Instagram, Facebook, TikTok, Pinterest) (date_iso) sinon `B<idx> — Réseau — Type — Sujet`. `a_reprendre` : applique `revision` sur la créa existante (sa section est dans `figma_url`), modifie plutôt que tout refaire. Lis les `warnings` de lumaBuild (zones sûres TikTok) et corrige avant d'exporter.
+   b. **Crée** la créa avec la skill (SKILL.md étapes 2 à 7), au format du tableau, en suivant le plan de variété. Pour un modèle du labo : passe-le dans `SPEC.layouts` (uniquement ceux utilisés par ce post, tels que renvoyés par `layouts`) et remplis ses `fields` dans la slide : `{ recipe:'L004', title:'…', items:['…'] }`. Lis `check` (contrôle de charte) : corrige tout écart avant d'exporter. Page Figma = `item.month` ; section `JJ/MM — Réseau — Type — Sujet` (Réseau en clair : Instagram, Facebook, TikTok, Pinterest) (date_iso) sinon `B<idx> — Réseau — Type — Sujet`. `a_reprendre` : applique `revision` sur la créa existante (sa section est dans `figma_url`), modifie plutôt que tout refaire. Lis les `warnings` de lumaBuild (zones de sécurité de chaque format) et corrige avant d'exporter.
    c. **Exporte** les calques (fichiers dans un dossier de travail, ex. `./out/`) :
       1. `use_figma` : `lumaExportPlan(sectionId)` → pour chaque slide `frameId`, `fondId`, `w`, `h`, `blocks`.
       2. Fond : `download_assets(nodeId=fondId, png, échelle 1)` → `curl` → JPEG qualité 90 → `<itemId>-sNN-bg.jpg`.

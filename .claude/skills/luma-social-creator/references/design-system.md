@@ -8,6 +8,21 @@ Primitives (cachées) : espresso #301501 · espresso-voile #241A12 · caramel-cl
 Sémantiques : `texte/sur-sombre` (`VariableID:7015:24`), `texte/sur-clair` (`VariableID:7015:25`), `fond/*`, `trait/*`.
 Mesures : marge/post 72 · marge/story 84 · zone-sure/story-haut 250 · zone-sure/story-bas 340 · rayon/carte 20 · rayon/pilule 999.
 
+## Zones de sécurité (`LUMA.safe` dans `engine.js`)
+Bandes à laisser libres de tout texte, logo, bouton ou info clé : sinon masqués par l'interface (pseudo, légende, boutons, barre de réponse) ou rognés dans la grille. Le fond et la photo peuvent y déborder. Valeurs en px depuis chaque bord.
+
+| Format | Taille | Haut | Bas | Gauche | Droite | Pourquoi |
+|---|---|---|---|---|---|---|
+| `post` (post, carrousel) | 1080×1350 | 120 | 120 | 40 (texte : 72) | 40 (texte : 72) | grille recadrée en 3:4 (≈ 34 px rognés par côté) |
+| `story` | 1080×1920 | 250 | 340 | 84 | 84 | pseudo / en-tête, zone de réponse et CTA |
+| `reel` (Instagram, Facebook) | 1080×1920 | 250 | 320 | 84 | 130 | légende, mentions et colonne d'icônes à droite |
+| `tiktok` | 1080×1920 | 150 | 420 | 84 | 140 | légende, boutons, avatar |
+| `pin` | 1000×1500 | 64 | 64 | 64 | 64 | marges de l'épingle |
+
+`lumaBuild` renvoie un `warning` par bloc qui entre dans une zone (« hors zone de sécurité … — bas (80 px du bord < 120) »). En `reel` et `tiktok`, il resserre tout seul les blocs à largeur fixe pour libérer la droite. Les éléments nommés « Décor » (étincelle de coin) sont ignorés.
+
+Photo de profil (320×320 conseillés) : recadrage en cercle — visage centré, aucun texte ni bordure fine.
+
 ## Styles
 - Fonds / overlays / cartes : « Luma Social/Fond/Espresso | Caramel | Crème », « Overlay/Photo », « Overlay/Photo légère », « Carte/Neutre | Accent | Verre ».
 - Texte : « Luma Social/Titre XXL…S / Sans | Italique » (150 · 128 · 104 · 84 · 64), « Chiffre » (520), « Numéro » (150), « Texte L | M | S » (44 · 38 · 34), « Surtitre » (28), « Label carte » (26), « Bouton » (26), « Tag » (24). Échelle relevée le 09/12/2026 pour la lisibilité mobile.

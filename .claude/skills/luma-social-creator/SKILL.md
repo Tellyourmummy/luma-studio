@@ -62,7 +62,7 @@ Lis `references/da-photo.md`. Pour chaque slide à fond Photo (et chaque bloc im
    return await lumaBuild({ month: 'Décembre 2026', post: { name, format, caption, slides: [...] } });
    ```
    - `name` : `JJ/MM — Type — Sujet` si la date est connue, sinon `NN — Type — Sujet` (NN = ordre dans le brief). Ex. `12/12 — Carrousel — 5 red flags`.
-   - `format` : `post` (posts et carrousels) ou `story` (stories et story-carrousels).
+   - `format` : `post` (posts et carrousels), `story` (stories et story-carrousels) ou `reel` (reels : recettes story, zones de sécurité des reels).
    - Jamais de compteur de slides (« 02 / 09 ») : Arthur n'en veut pas.
    - Le moteur crée la page du mois si besoin (rangée chronologiquement), une Section par post, les slides côte à côte, et la légende à droite.
    - Il renvoie `photos: [{ slide, targetId, prompt, w, h }]` : les calques Photo à remplir.
@@ -73,7 +73,7 @@ Lis `references/da-photo.md`. Pour chaque slide à fond Photo (et chaque bloc im
 
 ### 7. Vérifier
 `get_screenshot` de chaque Section (une capture par post, puis une seule après correction). Contrôle :
-- aucun texte coupé, aucun débordement hors marges (72 px post ; zones 250 px haut / 340 px bas en story) ;
+- aucun texte coupé, aucun débordement hors marges, **aucun `warning` de zone de sécurité** (texte, logo, bouton, info clé hors des bandes : post 120 px haut/bas ; story 250 haut / 340 bas ; reel 250 haut / 320 bas / 130 à droite ; TikTok 150 haut / 420 bas / 140 à droite — tableau dans `references/design-system.md`) ;
 - lisibilité : regarde chaque slide à ~450 px de large (taille téléphone) — tout doit se lire sans zoomer ; un tiers de slide vide sans intention = agrandir ou redistribuer ;
 - chaque titre a sa partie italique ; pas plus de ~7 mots ;
 - texte lisible sur la photo, visage non recouvert par le titre (sinon régénère l'image en précisant la zone, ou ajuste `titleY`) ;
@@ -85,7 +85,7 @@ Corrige ciblé (relance de `lumaBuild` pour le post, ou petit `use_figma` sur le
 Court : page Figma créée/complétée, liste des posts (type, rubrique choisie, nb de slides), décisions notables (nouvelle rubrique, logo, angle narratif), recommandations d'évolution du design system s'il y en a, et la mention que des crédits Figma AI ont été utilisés (nombre d'images). Signale les images passées par ChatGPT.
 
 ## Mode batch (Luma Studio)
-Si la demande est « Batch à traiter : b… » (routine Claude Code « Production » de Luma Studio), suis `references/batch.md` : tu lis les contenus dans Supabase avec `node scripts/studio.mjs`, tu crées chaque créa avec le déroulé ci-dessus au format de son réseau (Instagram 4:5 et 9:16, TikTok 9:16 avec zones sûres, Pinterest 2:3), tu exportes ses calques (fond + premier plan transparent via `scripts/matte.py`) et tu les envoies dans le stockage Supabase.
+Si la demande est « Batch à traiter : b… » (routine Claude Code « Production » de Luma Studio), suis `references/batch.md` : tu lis les contenus dans Supabase avec `node scripts/studio.mjs`, tu crées chaque créa avec le déroulé ci-dessus au format de son réseau (Instagram 4:5 et 9:16, reels et TikTok 9:16 avec zones sûres, Pinterest 2:3), tu exportes ses calques (fond + premier plan transparent via `scripts/matte.py`) et tu les envoies dans le stockage Supabase.
 
 ## Mode labo (Luma Studio)
 Si la demande est « Labo à préparer : run-00N », suis `references/labo.md` : tu inventes de nouveaux modèles (mises en page décrites en données) à la charte, à partir des notes de l'équipe, des retours sur les modèles existants et du rapport créatif ; tu les dessines sur la page Figma « 🧪 Labo — run N » (démo + titre long, contrôle de charte sans écart), puis tu les proposes dans Supabase. Ils ne servent en production qu'une fois validés dans la page Labo du studio.
