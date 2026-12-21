@@ -30,7 +30,7 @@ Sans données publiées (avant le lancement), raisonne sur la variété : chaque
 ## 3. ADN Luma (non négociable)
 - Uniquement les blocs du moteur, les styles de texte « Luma Social/… » (`title` XXL→S, `texteL/M/S`, `surtitre`, `label`, `numero`, `chiffre`) et les couleurs de `LUMA.palette` (`espresso, voile, caramelClair, caramel, miel, orange, abricot, creme, encre, blanc`). Jamais de noir pur, jamais de gras dans les titres.
 - Titres avec une partie émotionnelle en `*italique*` ; une idée par slide ; ≤ 12 mots de titre, ≤ 25 mots de texte.
-- Marges texte : 72 px (post), 84 px (story/tiktok), 64 px (pin). Texte ≥ 24 px. TikTok : rien d'important au-dessus de y = 150, sous y = 1500, à droite de x = 940.
+- Marges texte : 72 px (post), 84 px (story/tiktok), 64 px (pin). Texte ≥ 24 px. Zones de sécurité (rien d'important dedans) : post 120 px en haut et en bas ; story 250 en haut, 340 en bas ; TikTok rien au-dessus de y = 150, sous y = 1500, à droite de x = 940. Un modèle `story` sert aussi aux reels : garde sa droite (x > 950) et son bas (y > 1600) sans info clé.
 - Fonds de la charte : `Espresso`, `Caramel`, `Crème`, `Photo`, `Aurore` (+ formes et panneaux de la palette par-dessus).
 - Lisible à 450 px de large (téléphone). Respiration : un vide doit avoir une intention.
 

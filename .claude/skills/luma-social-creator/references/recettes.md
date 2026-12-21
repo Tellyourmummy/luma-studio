@@ -46,7 +46,7 @@ R04 et R05 acceptent 2 cartes max (600 px puis 640 px, la 2e décalée à droite
 | S04 | CTA / clôture | Espresso | `overline`, `title` (M), `button`, `logo?` |
 | S05 | Question / sondage (zone sticker libre y 1100–1500) | Crème | `title` (XL), `body?` |
 
-Zones interdites story : 0–250 px en haut, 1580–1920 px en bas. Arthur ajoute les stickers lui-même dans Instagram : laisse la zone 1100–1500 vide sur S05.
+Zones interdites story : 0–250 px en haut, 1580–1920 px en bas (reel : 0–250 en haut, 1600–1920 en bas et 950–1080 à droite). Arthur ajoute les stickers lui-même dans Instagram : laisse la zone 1100–1500 vide sur S05.
 
 ## CUSTOM — pour une nouvelle rubrique
 
@@ -64,7 +64,8 @@ Zones interdites story : 0–250 px en haut, 1580–1920 px en bas. Arthur ajout
   - `{type:'bubble', kind:'Envoyée'|'Reçue', text, status?, sender?, maxW?}` — bulle de conversation (envoyée = miel à droite, reçue = blanche à gauche, `sender:'Elia'`). Largeur ajustée au texte (max 640). Mettre l'élément en `align:'RIGHT'` pour une bulle envoyée.
   - `{type:'arrow', w}` (256 post / 406 story) · `{type:'sparkle', kind:'Simple'|'Groupe', w?, opacity?}` · `{type:'logo', w}`
   - `{type:'image', w, h, radius?, prompt? | hash?, fit?}` (renvoyé dans `photos` pour injection) ; `missing:'Couverture du livre'` au lieu de `prompt` = emplacement réservé à un visuel fourni par l'équipe (renvoyé dans `missing`) · `{type:'spacer', h}`
-- Marges : x ≥ 72 (post), ≥ 84 (story) ; largeur utile 936 (post), 912 (story).
+- Marges : x ≥ 72 (post), ≥ 84 (story) ; largeur utile 936 (post), 912 (story), 866 (reel), 856 (TikTok).
+- Zones de sécurité : post y entre 120 et 1230 ; story y entre 250 et 1580 ; reel y entre 250 et 1600, x ≤ 950 ; TikTok y entre 150 et 1500, x ≤ 940. Lis les `warnings` de lumaBuild. Un élément purement décoratif qui déborde volontairement (chiffre géant en fond, étincelle) prend `decor:true` : il est ignoré par ce contrôle — jamais pour un texte à lire.
 
 ## Séquences type
 
@@ -83,7 +84,10 @@ Voir `references/exemple-recit.md` (carrousel « Il me laisse en vu », V2 en 5 
 
 
 ## Facebook
-Mêmes formats et recettes qu'Instagram : posts et carrousels (multi-photos) en `format:'post'` 1080 × 1350, stories et reels en `format:'story'` 1080 × 1920. Une créa Facebook n'est pas une copie de celle d'Instagram du même jour : reprends la recette mais change l'accroche et l'ordre des slides. Textes des visuels un peu plus explicites (public plus large et plus âgé), dernière slide qui invite à commenter.
+Mêmes formats et recettes qu'Instagram : posts et carrousels (multi-photos) en `format:'post'` 1080 × 1350, stories en `format:'story'` et reels en `format:'reel'` 1080 × 1920. Une créa Facebook n'est pas une copie de celle d'Instagram du même jour : reprends la recette mais change l'accroche et l'ordre des slides. Textes des visuels un peu plus explicites (public plus large et plus âgé), dernière slide qui invite à commenter.
+
+## Reels Instagram et Facebook (1080 × 1920, `format:'reel'`)
+Mêmes recettes que les stories (S01–S05, CUSTOM) et mêmes modèles `story` du labo, 3 à 5 scènes. **Zones de sécurité** : l'essentiel au centre (≈ 1080 × 1350) — rien d'important au-dessus de y = 250, sous y = 1600 (légende, mentions ; plus haut encore s'il y a des mentions légales), ni à droite de x = 950 (icônes). Le moteur resserre les blocs à largeur fixe et renvoie des `warnings` si un bloc sort : corrige avant d'exporter. Pas de flèche swipe.
 
 ## TikTok (1080 × 1920, `format:'tiktok'`)
 Mêmes recettes que les stories (S01–S05, CUSTOM), 3 à 5 scènes. **Zones sûres** (interface TikTok) : rien d'important au-dessus de y = 150, sous y = 1500, ni à droite de x = 940. lumaBuild renvoie des `warnings` si un bloc en sort : corrige avant d'exporter. Accroche lisible dès la 1re scène ; formats memes bienvenus en structure (POV, attentes/réalité, fausse conversation avec le bloc `bubble`), jamais d'images de memes. Pas de flèche swipe, logo petit ou absent.

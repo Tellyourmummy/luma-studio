@@ -1,8 +1,9 @@
 // ============================================================================
-// LUMA SOCIAL ENGINE v3 (Instagram, Facebook, TikTok, Pinterest) — à coller EN TÊTE de chaque appel use_figma, suivi de :
+// LUMA SOCIAL ENGINE v3.1 (Instagram, Facebook, TikTok, Pinterest) — à coller EN TÊTE de chaque appel use_figma, suivi de :
 //   return await lumaBuild(SPEC);
 // v3 : modèles du labo décrits en données (SPEC.layouts, recettes « L001 »…), blocs panneau / forme / filet / pastille,
 //      contrôle de charte (lumaCheck) et empreinte de chaque slide (pour la variété et le rapport créatif).
+// v3.1 : zones de sécurité par format (LUMA.safe) — format « reel », recettes post recalées, alertes dans warnings.
 // Fichier Figma : LUMA - Réseaux Sociaux (fileKey tfrcIclPM872eW8MS7XWWp)
 // ============================================================================
 const LUMA = {
@@ -11,8 +12,19 @@ const LUMA = {
     story: { Espresso:'7017:52', Caramel:'7017:53', 'Crème':'7017:54', Photo:'7017:55', Aurore:'7017:58' },
     pin:   { Espresso:'7068:9',  Caramel:'7068:10', 'Crème':'7068:11', Photo:'7068:12', Aurore:'7068:15' },
   },
-  // Taille des formats. tiktok = story 9:16 avec zones sûres (interface TikTok en bas et à droite).
-  size: { post:[1080,1350], story:[1080,1920], tiktok:[1080,1920], pin:[1000,1500] },
+  // Taille des formats. reel / tiktok = story 9:16 avec zones sûres plus larges (interface en bas et à droite).
+  size: { post:[1080,1350], story:[1080,1920], reel:[1080,1920], tiktok:[1080,1920], pin:[1000,1500] },
+  // Zones de sécurité (px depuis chaque bord) : rien d'important (texte, logo, bouton, info clé) dans ces bandes,
+  // sinon masqué par l'interface (pseudo, légende, boutons, barre de réponse) ou rogné dans la grille.
+  // post : grille Instagram recadrée en 3:4 (≈ 34 px rognés de chaque côté) + 120 px en haut et en bas.
+  // story : en-tête et zone de réponse. reel : légende et boutons (colonne d'icônes à droite). tiktok : idem TikTok.
+  safe: {
+    post:   { top:120, bottom:120, left:40, right:40 },   // côtés : rognage de la grille (marge texte 72 contrôlée par lumaCheck)
+    story:  { top:250, bottom:340, left:84, right:84 },
+    reel:   { top:250, bottom:320, left:84, right:130 },
+    tiktok: { top:150, bottom:420, left:84, right:140 },
+    pin:    { top:64,  bottom:64,  left:64, right:64 },
+  },
   sets: { fleche:'7016:20', etincelle:'7016:37', tag:'7016:42', bouton:'7016:51', pied:'7016:64', note:'7017:34', verre:'7017:35', logo:'186:5558', bulle:'7025:39' },
   ts: {
     'XXL':'S:55ac5f76ed264ae8f8e4481be67cf004d7942e39,', 'XXL-i':'S:617a4f9d14b2b3b63ed389c2d3b30f24e7587bb9,',
@@ -288,20 +300,20 @@ function recipe(s, fmt) {
   if (R === 'CUSTOM') return { fond: s.fond || 'Espresso', els: s.elements };
   const L = s.layout || LUMA.layouts[R];
   if (L) {
-    const lf = L.format === 'tiktok' ? 'story' : L.format;
+    const lf = L.format === 'tiktok' || L.format === 'reel' ? 'story' : L.format;
     if (lf !== fmt) throw new Error(`Modèle ${R} prévu pour le format ${L.format}, pas ${fmt}`);
     return { fond: L.fond || 'Espresso', overlayLight: !!L.overlayLight, els: bindLayout(L.els, s) };
   }
   if (fmt === 'post') switch (R) {
     case 'R01': return { fond:'Photo', els:[
       { x:72, w:936, y:1110, anchor:'bottom', align:'CENTER', gap:16, blocks:[...ov, T(s.title, s.titleSize || 'L')] },
-      { y:1238, align:'CENTER', blocks:[{ type:'arrow', w:256 }] } ] };
+      { y:1230, anchor:'bottom', align:'CENTER', blocks:[{ type:'arrow', w:256 }] } ] };
     case 'R02': return { fond:'Espresso', els:[
-      { x:72, y:75, w:936, gap:12, blocks:[...ov, T(s.title, s.titleSize || 'XXL')] },
-      ...(s.body ? [{ x:72, y:1278, anchor:'bottom', w:560, blocks:[{ type:'text', style:'texteM', text:s.body }] }] : []),
-      { x:1080 - 72 - 256, y:1270, anchor:'bottom', blocks:[{ type:'arrow', w:256 }] } ] };
+      { x:72, y:120, w:936, gap:12, blocks:[...ov, T(s.title, s.titleSize || 'XXL')] },
+      ...(s.body ? [{ x:72, y:1230, anchor:'bottom', w:560, blocks:[{ type:'text', style:'texteM', text:s.body }] }] : []),
+      { x:1080 - 72 - 256, y:1230, anchor:'bottom', blocks:[{ type:'arrow', w:256 }] } ] };
     case 'R03': return { fond:'Photo', els:[
-      { x:72, y:1270, anchor:'bottom', w:880, gap:8, blocks:[...ov, ...(ov.length ? [{ type:'spacer', h:8 }] : []), { type:'numero', text:s.number }, T(s.title, s.titleSize || 'L'),
+      { x:72, y:1230, anchor:'bottom', w:880, gap:8, blocks:[...ov, ...(ov.length ? [{ type:'spacer', h:8 }] : []), { type:'numero', text:s.number }, T(s.title, s.titleSize || 'L'),
         ...(s.body ? [{ type:'spacer', h:12 }, { type:'text', style:'texteL', text:s.body }] : [])] } ] };
     case 'R04': case 'R05': {
       const els = [{ x:72, w:936, y:220, align:'CENTER', gap:16, blocks:[...ov, T(s.title, s.titleSize || (R === 'R04' ? 'M' : 'L'))] }];
@@ -313,28 +325,28 @@ function recipe(s, fmt) {
     }
     case 'R06': return s.value
       ? { fond:'Caramel', els:[
-          ...(s.title ? [{ x:72, y:75, w:936, blocks:[T(s.title, s.titleSize || 'S')] }] : []),
-          { x:50, y:1340, anchor:'bottom', blocks:[{ type:'chiffre', value:s.value, suffix:s.suffix }] } ] }
+          ...(s.title ? [{ x:72, y:120, w:936, blocks:[T(s.title, s.titleSize || 'S')] }] : []),
+          { x:50, y:1230, anchor:'bottom', blocks:[{ type:'chiffre', value:s.value, suffix:s.suffix }] } ] }
       : { fond:'Espresso', els:[
           { x:72, y:675, anchor:'center', w:936, blocks:[T(s.title, s.titleSize || 'L')] },
-          ...(s.logo !== false ? [{ x:72, y:1278, anchor:'bottom', blocks:[{ type:'logo', w:193 }] }] : []) ] };
+          ...(s.logo !== false ? [{ x:72, y:1230, anchor:'bottom', blocks:[{ type:'logo', w:193 }] }] : []) ] };
     case 'R07': return { fond:'Photo', els:[
       { x:123, w:834, y:675, anchor:'center', align:'CENTER', blocks:[T(s.title, s.titleSize || 'S')] },
       ...(s.author ? [{ x:72, w:936, y:1120, align:'CENTER', blocks:[{ type:'text', style:'surtitre', text:s.author, opacity:0.75 }] }] : []) ] };
     case 'R08': return { fond:'Photo', els:[
-      { x:72, y:75, w:936, blocks:[T(s.title, s.titleSize || 'XXL')] },
-      { x:72, y:1278, anchor:'bottom', w:820, gap:24, blocks:[...(s.body ? [{ type:'text', style:'texteL', text:s.body }] : []), { type:'text', style:'surtitre', text:s.author || '', opacity:0.75 }] } ] };
+      { x:72, y:120, w:936, blocks:[T(s.title, s.titleSize || 'XXL')] },
+      { x:72, y:1230, anchor:'bottom', w:820, gap:24, blocks:[...(s.body ? [{ type:'text', style:'texteL', text:s.body }] : []), { type:'text', style:'surtitre', text:s.author || '', opacity:0.75 }] } ] };
     case 'R09': return { fond:'Crème', els:[
-      { x:72, y:76, w:936, blocks:[...ov, T(s.title, s.titleSize || 'XL')] },
-      { x:72, y:1278, anchor:'bottom', w:936, blocks:[{ type:'footer', text:s.footer || 'Donne-nous ta réponse en commentaire' }] } ] };
-    case 'R10': return { fond:'Photo', els:[ { x:428, y:1272, anchor:'bottom', blocks:[{ type:'glass', overline:s.overline, title:s.title }] } ] };
+      { x:72, y:120, w:936, blocks:[...ov, T(s.title, s.titleSize || 'XL')] },
+      { x:72, y:1230, anchor:'bottom', w:936, blocks:[{ type:'footer', text:s.footer || 'Donne-nous ta réponse en commentaire' }] } ] };
+    case 'R10': return { fond:'Photo', els:[ { x:428, y:1230, anchor:'bottom', blocks:[{ type:'glass', overline:s.overline, title:s.title }] } ] };
     case 'R11': return { fond:'Crème', els:[
-      { x:72, y:75, w:936, gap:12, blocks:[...ov, T(s.title, s.titleSize || 'L')] },
+      { x:72, y:120, w:936, gap:12, blocks:[...ov, T(s.title, s.titleSize || 'L')] },
       { x:72, w:936, after:0, dy:56, align:'CENTER', blocks:[{ type:'image', w:s.imageW || 620, h:s.imageH || 640, radius:s.imageRadius ?? 20, prompt:s.imagePrompt, hash:s.imageHash, missing:s.imageMissing, fit:s.imageFit }] },
       ...(s.body ? [{ x:72, w:936, after:1, dy:40, align:'CENTER', blocks:[{ type:'text', style:'texteM', text:s.body }] }] : []) ] };
     case 'R12': return { fond:'Espresso', els:[
       { x:72, w:936, y:640, anchor:'center', align:'CENTER', gap:30, blocks:[...ov, T(s.title, s.titleSize || 'S'), { type:'spacer', h:80 }, { type:'button', label:s.button || 'Commencer Luma' }] },
-      ...(s.logo !== false ? [{ y:1278, anchor:'bottom', align:'CENTER', blocks:[{ type:'logo', w:150 }] }] : []) ] };
+      ...(s.logo !== false ? [{ y:1230, anchor:'bottom', align:'CENTER', blocks:[{ type:'logo', w:150 }] }] : []) ] };
   }
   if (fmt === 'story') switch (R) {
     case 'S01': return { fond:'Aurore', els:[
@@ -392,15 +404,16 @@ async function monthPage(name) {
 }
 
 // ---------------------------------------------------------------- build
-// SPEC = { month:'Décembre 2026', post:{ name, format:'post'|'story'|'tiktok'|'pin', caption?, slides:[...] } }
+// SPEC = { month:'Décembre 2026', post:{ name, format:'post'|'story'|'reel'|'tiktok'|'pin', caption?, slides:[...] } }
 async function lumaBuild(SPEC) {
   await lumaFonts();
   if (SPEC.layouts) LUMA.layouts = Object.fromEntries((Array.isArray(SPEC.layouts) ? SPEC.layouts : Object.values(SPEC.layouts)).map(l => [l.code, l]));
   const page = await monthPage(SPEC.month);
   await figma.setCurrentPageAsync(page);
   const P = SPEC.post;
-  // format : 'post' (Instagram 4:5), 'story' (Instagram 9:16), 'tiktok' (9:16, recettes S0x + zones sûres), 'pin' (Pinterest 2:3)
-  const fmt = P.format === 'story' || P.format === 'tiktok' ? 'story' : P.format === 'pin' ? 'pin' : 'post';
+  // format : 'post' (Instagram 4:5), 'story' (Instagram 9:16), 'reel' / 'tiktok' (9:16, recettes S0x + zones sûres), 'pin' (Pinterest 2:3)
+  const fmt = baseFormat(P.format);
+  const Z = LUMA.safe[P.format] || LUMA.safe[fmt];
   const [W, H] = LUMA.size[P.format] || LUMA.size[fmt];
   const GAP = 60, PAD = 100;
   const old = page.children.find(n => n.type === 'SECTION' && n.name === P.name);
@@ -429,17 +442,19 @@ async function lumaBuild(SPEC) {
       else ctx.photos.push({ slide: fr.name, targetId: ph.id, prompt: s.photoPrompt || '', w: W, h: H });
     }
     const placed = [];
-    for (const el of r.els) placed.push(await placeElement(fr, el, tone, W, H, placed, ctx));
+    // reel / tiktok : les blocs à largeur fixe sont resserrés pour laisser libre la colonne d'icônes à droite
+    const els = Z.right > LUMA.margin[fmt] ? r.els.map(el => {
+      const x = el.x ?? 0;
+      return el.w && el.x !== undefined && x + el.w > W - Z.right ? { ...el, w: W - Z.right - x } : el;
+    }) : r.els;
+    for (const el of els) placed.push(await placeElement(fr, el, tone, W, H, placed, ctx));
     // décor optionnel : étincelle en coin
     if (s.sparkleCorner) {
       const sp = await makeBlock({ type:'sparkle', kind:'Simple', opacity:0.3 }, tone, ctx);
-      fr.appendChild(sp); sp.x = W - 72 - sp.width; sp.y = 72;
+      fr.appendChild(sp); sp.x = W - 72 - sp.width; sp.y = 72; sp.name = 'Décor';
     }
-    if (P.format === 'tiktok') {
-      // Zones sûres TikTok : rien d'important sous y = 1500 ni à droite de x = 940 (légende, boutons, avatar).
-      const bad = fr.children.filter(c => c.name !== 'Fond' && c.visible && (c.y + c.height > 1500 || c.x + c.width > 940 || c.y < 150));
-      if (bad.length) ctx.warnings = [...(ctx.warnings || []), `${fr.name} : ${bad.length} bloc(s) hors zone sûre TikTok`];
-    }
+    const out = safeZoneIssues(fr, P.format);
+    if (out.length) ctx.warnings = [...(ctx.warnings || []), ...out];
     slides.push({ id: fr.id, name: fr.name, fingerprint: fingerprint(fr, s, fond, r, W, H) });
   }
   // légende du post (texte de la publication) à droite des slides
@@ -461,6 +476,27 @@ async function lumaBuild(SPEC) {
   // emplacements réservés aux visuels fournis par l'équipe (target = calque à remplir plus tard)
   const missing = ctx.missing.map(m => ({ slide: m.slide, target: m.node.id, label: m.label, w: m.w, h: m.h }));
   return { pageId: page.id, sectionId: sec.id, slides, photos, missing, warnings: ctx.warnings || [], check };
+}
+
+// ---------------------------------------------------------------- zones de sécurité
+function baseFormat(format) { return format === 'story' || format === 'reel' || format === 'tiktok' ? 'story' : format === 'pin' ? 'pin' : 'post'; }
+// Liste les blocs (hors Fond et Décor) qui entrent dans une zone de sécurité du format. Vide = conforme.
+function safeZoneIssues(fr, format) {
+  const Z = LUMA.safe[format] || LUMA.safe[baseFormat(format)];
+  const W = fr.width, H = fr.height, T = 2, out = [];
+  const nom = { post:'post', story:'story', reel:'reel', tiktok:'TikTok', pin:'épingle' }[format] || format;
+  for (const c of fr.children) {
+    if (c.name === 'Fond' || c.name === 'Décor' || !c.visible || c.width === 0 || c.height === 0) continue;
+    const t = c.findOne ? c.findOne(n => n.type === 'TEXT') : null;
+    const label = t ? `« ${t.characters.slice(0, 30)} »` : c.name;
+    const cotes = [];
+    if (c.y < Z.top - T) cotes.push(`haut (${Math.round(c.y)} < ${Z.top})`);
+    if (c.y + c.height > H - Z.bottom + T) cotes.push(`bas (${Math.round(H - c.y - c.height)} px du bord < ${Z.bottom})`);
+    if (c.x < Z.left - T) cotes.push(`gauche (${Math.round(c.x)} < ${Z.left})`);
+    if (c.x + c.width > W - Z.right + T) cotes.push(`droite (${Math.round(W - c.x - c.width)} px du bord < ${Z.right})`);
+    if (cotes.length) out.push(`${fr.name} : ${label} hors zone de sécurité ${nom} — ${cotes.join(', ')}`);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- empreinte d'une slide (variété, rapport créatif)
@@ -490,7 +526,7 @@ async function lumaCheck(frameIds, format) {
   for (const id of frameIds) {
     const fr = await figma.getNodeByIdAsync(id); if (!fr) continue;
     const W = fr.width, H = fr.height, F = fr.absoluteBoundingBox;
-    const fmt = format === 'pin' ? 'pin' : (format === 'story' || format === 'tiktok') ? 'story' : 'post';
+    const fmt = baseFormat(format);
     const M = LUMA.margin[fmt] - 2;
     const add = (msg) => issues.push(`${fr.name} : ${msg}`);
     const texts = fr.findAll(n => n.type === 'TEXT' && n.visible);
