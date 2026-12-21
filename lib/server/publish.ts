@@ -23,7 +23,13 @@ export async function readCfg(db: SupabaseClient): Promise<BufferCfg> {
   return (data?.buffer ?? {}) as BufferCfg;
 }
 
-const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+/** Coupe sans casser un emoji (paire UTF-16) ; sauts de ligne et hashtags restent tels quels. */
+const cut = (s: string, n: number) => {
+  if (s.length <= n) return s;
+  let t = s.slice(0, n - 1);
+  if (/[\uD800-\uDBFF]$/.test(t)) t = t.slice(0, -1);
+  return t + '…';
+};
 
 /** Retire les posts Buffer d'un contenu (avant une nouvelle planification ou sur demande). */
 export async function unscheduleItem(db: SupabaseClient, item: Pick<Item, 'id'> & { buffer_post_ids?: string[] | null }) {
@@ -80,7 +86,8 @@ export async function scheduleItem(db: SupabaseClient, itemId: string, paths: st
       assets.push(a.type === 'video' ? { video: { id: a.id } } : { image: { id: a.id } });
     }
 
-    const text = String(it.caption ?? '').trim();
+    const text = String(it.caption ?? '').replace(/\r\n?/g, '\n').trim();
+    const pinTitle = String(it.pin_title ?? '').trim();
     const hook = plain(it.hook).trim();
     if (it.network === 'instagram' || it.network === 'facebook') {
       // Facebook reprend les formats d'Instagram : post (une ou plusieurs photos), story, reel.
@@ -98,7 +105,7 @@ export async function scheduleItem(db: SupabaseClient, itemId: string, paths: st
     } else if (it.network === 'tiktok') {
       created.push(await createPost({ channelId, text: cut(text, 2200), dueAt, assets, metadata: { tiktok: { title: cut(hook, 90) } } }));
     } else {
-      created.push(await createPost({ channelId, text: cut(text, 500), dueAt, assets: assets.slice(0, 1), metadata: { pinterest: { boardServiceId: board!.id, title: cut(hook || text, 100), ...(cfg.pinterest_link ? { url: cfg.pinterest_link } : {}) } } }));
+      created.push(await createPost({ channelId, text: cut(text, 500), dueAt, assets: assets.slice(0, 1), metadata: { pinterest: { boardServiceId: board!.id, title: cut(pinTitle || hook || text, 100), ...(cfg.pinterest_link ? { url: cfg.pinterest_link } : {}) } } }));
     }
   } catch (e) {
     for (const id of created) await deletePost(id).catch(() => {});
@@ -109,6 +116,6 @@ export async function scheduleItem(db: SupabaseClient, itemId: string, paths: st
 
   const now = new Date().toISOString();
   await db.from('items').update({ buffer_status: 'planifie', buffer_post_ids: created, buffer_error: null, buffer_due_at: dueAt, buffer_scheduled_at: now }).eq('id', it.id);
-  await db.from('buffer_posts').upsert(created.map((id) => ({ id, item_id: it.id, channel_id: channelId, network: it.network, status: 'scheduled', due_at: dueAt, text: String(it.caption ?? '').slice(0, 500), synced_at: now })));
+  await db.from('buffer_posts').upsert(created.map((id) => ({ id, item_id: it.id, channel_id: channelId, network: it.network, status: 'scheduled', due_at: dueAt, text: cut(String(it.caption ?? ''), 500), synced_at: now })));
   return { post_ids: created, due_at: dueAt };
 }

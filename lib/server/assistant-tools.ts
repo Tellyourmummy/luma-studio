@@ -433,8 +433,10 @@ export async function runTool(ctx: Ctx, name: string, input: Json): Promise<unkn
       for (const k of ['hook', 'caption', 'notes', 'time'] as const) if (typeof input[k] === 'string') patch[k] = input[k];
       if (typeof input.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.date)) patch.date = input.date;
       if (!Object.keys(patch).length) throw new Error('Rien à modifier.');
-      const done = must(await db.from('proposals').update(patch).eq('id', String(input.id)).select('id,plan_id')) ?? [];
+      const done = must(await db.from('proposals').update(patch).eq('id', String(input.id)).select('id,plan_id,item_id')) ?? [];
       if (!done.length) throw new Error('Proposition introuvable.');
+      // Déjà en production : la légende suit dans le batch et la publication (sans toucher au statut ni aux visuels).
+      if (typeof patch.caption === 'string' && done[0].item_id) must(await db.from('items').update({ caption: patch.caption }).eq('id', done[0].item_id));
       return { ok: true, lien: `/strategie/${done[0].plan_id}` };
     }
     case 'ajouter_proposition': {

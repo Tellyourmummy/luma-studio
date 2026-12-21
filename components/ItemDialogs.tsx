@@ -8,6 +8,7 @@ import { fmtDate, isHttps, isVertical, plain } from '@/lib/constants';
 import { supabase } from '@/lib/supabase/client';
 import type { Item, Missing } from '@/lib/types';
 import { useLaunch } from './Launch';
+import { CaptionEditor } from './CaptionEditor';
 
 type Url = (p?: string | null) => string | null;
 
@@ -55,7 +56,8 @@ export function ItemDetail({ item: i, url, onClose, onStudio }: { item: Item; ur
       {(i.rubrique || i.decisions.length > 0) && <div><h3 style={{ fontSize: 18, marginBottom: 8 }}>Choix de Claude</h3><div className="pre">{[i.rubrique ? `Rubrique : ${i.rubrique}` : '', ...i.decisions].filter(Boolean).join('\n')}</div></div>}
       {(i.missing ?? []).some((m) => !m.integrated_at) && <MissingPanel item={i} url={url} onDone={onClose} />}
       {i.error && <div className="errbox">{i.error}</div>}
-      <div><h3 style={{ fontSize: 18, marginBottom: 8 }}>{i.network === 'pinterest' ? 'Titre et description' : 'Légende'}</h3><div className="pre">{i.caption}</div>{i.notes && <p className="note">Consignes : {i.notes}</p>}</div>
+      <CaptionEditor network={i.network} type={i.type} hook={i.hook} caption={i.caption} pinTitle={i.pin_title} itemId={i.id} proposalId={i.proposal_id} bufferStatus={i.buffer_status} />
+      {i.notes && <p className="note" style={{ margin: 0 }}>Consignes : {i.notes}</p>}
       <form onSubmit={sendRevision} style={{ display: 'grid', gap: 10 }}>
         <label>Demander une modification à Claude<textarea value={rev} onChange={(e) => setRev(e.target.value)} placeholder="Ex. : couverture plus sombre, remplacer la photo de la slide 3, titre plus court…" /></label>
         <div className="acts"><button className="pri" type="submit">Renvoyer en génération</button></div>
