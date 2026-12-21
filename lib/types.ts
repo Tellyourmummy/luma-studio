@@ -48,6 +48,8 @@ export type Proposal = {
   hook: string | null;
   objective: string | null;
   caption: string | null;
+  /** Pinterest : titre de l'épingle (vide = accroche) — migration 0011 */
+  pin_title?: string | null;
   notes: string | null;
   topic_id: string | null;
   origin: 'claude' | 'manuel';
@@ -78,6 +80,8 @@ export type Item = {
   type: ItemType;
   format: Format;
   caption: string | null;
+  /** Pinterest : titre de l'épingle (vide = accroche) — migration 0011 */
+  pin_title?: string | null;
   hook: string | null;
   month: string | null;
   date_iso: string | null;

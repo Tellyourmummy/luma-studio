@@ -34,7 +34,7 @@ export async function addRetainedToBatch(supabase: SupabaseClient, planId: strin
     const notes = [x.notes, t ? `Sujet imposé : ${t.title}${t.details ? ` (${t.details})` : ''}` : '', x.hook ? `Accroche proposée : ${plain(x.hook)}` : '', x.trend ? `Tendance : ${x.trend}` : '', x.objective ? `Objectif : ${x.objective}` : '', x.pillar ? `Pilier : ${x.pillar}` : ''].filter(Boolean).join(' · ');
     return {
       id: `${batchId}-${String(base + k + 1).padStart(3, '0')}`, batch_id: batchId, idx: base + k + 1, network: x.network, type: x.type, format: x.format,
-      caption: x.caption, hook: x.hook, month: p.month, date_iso: x.date, time: x.time, notes, proposal_id: x.id,
+      caption: x.caption, ...(x.pin_title ? { pin_title: x.pin_title } : {}), hook: x.hook, month: p.month, date_iso: x.date, time: x.time, notes, proposal_id: x.id,
       animated: x.type === 'reel' || x.type === 'video',
     };
   });

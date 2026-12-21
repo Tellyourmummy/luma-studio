@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { Bar, ConfirmButton, Dialog, Ital, Kpi, NetTag, Seg, Status, TypeTag, useToast } from '@/components/ui';
 import { useLaunch } from '@/components/Launch';
+import { CaptionEditor } from '@/components/CaptionEditor';
 import { useLive } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
 import { briefOf, ensurePlan } from '@/lib/plans';
@@ -90,7 +91,7 @@ export default function MonthPage() {
         const notes = [x.notes, t ? `Sujet imposé : ${t.title}${t.details ? ` (${t.details})` : ''}` : '', x.hook ? `Accroche proposée : ${plain(x.hook)}` : '', x.trend ? `Tendance : ${x.trend}` : '', x.objective ? `Objectif : ${x.objective}` : '', x.pillar ? `Pilier : ${x.pillar}` : ''].filter(Boolean).join(' · ');
         return {
           id: `${batchId}-${String(base + k + 1).padStart(3, '0')}`, batch_id: batchId, idx: base + k + 1, network: x.network, type: x.type, format: x.format,
-          caption: x.caption, hook: x.hook, month: p.month, date_iso: x.date, time: x.time, notes, proposal_id: x.id,
+          caption: x.caption, ...(x.pin_title ? { pin_title: x.pin_title } : {}), hook: x.hook, month: p.month, date_iso: x.date, time: x.time, notes, proposal_id: x.id,
           animated: x.type === 'reel' || x.type === 'video',
         };
       });
@@ -425,7 +426,7 @@ function ProposalDialog({ planId, plans, brief, net, proposal, defaultDate, coun
   const [kind, setKind] = useState<Kind>(proposal ? kindOf(proposal.type, proposal.format) : NET_KINDS[net][0]);
   const [f, setF] = useState({
     date: proposal?.date ?? defaultDate, time: proposal?.time ?? '12:00', hook: proposal?.hook ?? '', caption: proposal?.caption ?? '',
-    notes: proposal?.notes ?? '', topic_id: proposal?.topic_id ?? '',
+    notes: proposal?.notes ?? '', topic_id: proposal?.topic_id ?? '', pin_title: proposal?.pin_title ?? '',
   });
   useEffect(() => { if (!NET_KINDS[network].includes(kind)) setKind(NET_KINDS[network][0]); }, [network, kind]);
   const inBatch = !!proposal?.item_id;
@@ -434,7 +435,10 @@ function ProposalDialog({ planId, plans, brief, net, proposal, defaultDate, coun
   async function save(status?: Proposal['status']) {
     if (!f.hook.trim() && status !== 'ecartee') { toast('Ajoute une accroche.'); return; }
     const { type, format } = fromKind(kind);
-    const data = { ...f, topic_id: f.topic_id || null, network, type, format, ...(status ? { status } : {}) };
+    const { pin_title, ...rest } = f;
+    // Titre d'épingle : envoyé seulement s'il sert (la colonne vient de la migration 0011).
+    const pinTitle = network === 'pinterest' && (pin_title.trim() || proposal?.pin_title) ? { pin_title: pin_title.trim() || null } : {};
+    const data = { ...rest, ...pinTitle, caption: (rest.caption ?? '').replace(/\r\n?/g, '\n'), topic_id: rest.topic_id || null, network, type, format, ...(status ? { status } : {}) };
     const sb = supabase();
     try {
       if (isNew) {
@@ -462,17 +466,19 @@ function ProposalDialog({ planId, plans, brief, net, proposal, defaultDate, coun
       {isNew ? <p className="note" style={{ margin: 0 }}>Ajouté à la main : il est retenu d’office, et Claude ne le remplace pas lors d’une mise à jour.</p> : (
         <div className="acts"><NetTag n={proposal.network} /><TypeTag type={proposal.type} format={proposal.format} />{proposal.pillar && <span className="chip">{proposal.pillar}</span>}{proposal.objective && <span className="chip">Objectif : {proposal.objective}</span>}{proposal.trend && <span className="chip">Tendance : {proposal.trend}</span>}</div>
       )}
-      {inBatch && <p className="note" style={{ margin: 0 }}>Déjà en production : modifie-le plutôt depuis le batch.</p>}
+      {inBatch && <p className="note" style={{ margin: 0 }}>Déjà en production : seule la légende se modifie ici (elle est reprise dans le batch et la publication). Pour le reste, passe par le batch.</p>}
       <div className="form">
         <label>Réseau<select value={network} onChange={(e) => setNetwork(e.target.value as Network)} disabled={inBatch}>{NETWORKS.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}</select></label>
         <label>Type<select value={kind} onChange={(e) => setKind(e.target.value as Kind)} disabled={inBatch || NET_KINDS[network].length < 2}>{NET_KINDS[network].map((k) => <option key={k} value={k}>{KIND[k].label}</option>)}</select></label>
-        <label>Date<input type="date" value={f.date ?? ''} onChange={set('date')} /></label>
-        <label>Heure<input type="time" value={f.time ?? ''} onChange={set('time')} /></label>
-        {brief.topics.length > 0 && <label style={{ gridColumn: '1/-1' }}>Sujet du brief<select value={f.topic_id ?? ''} onChange={set('topic_id')}><option value="">Aucun</option>{brief.topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}
-        <label style={{ gridColumn: '1/-1' }}>Accroche du visuel (*italique* pour la serif)<input value={f.hook} onChange={set('hook')} placeholder="Ex. : Elia tient *ton journal.*" /></label>
-        <label style={{ gridColumn: '1/-1' }}>{kind === 'story' ? 'Brief de la story' : network === 'pinterest' ? 'Titre et description de l’épingle' : 'Légende'}<textarea style={{ minHeight: 140 }} value={f.caption ?? ''} onChange={set('caption')} /></label>
-        <label style={{ gridColumn: '1/-1' }}>Consignes pour la production<input value={f.notes ?? ''} onChange={set('notes')} /></label>
+        <label>Date<input type="date" value={f.date ?? ''} onChange={set('date')} disabled={inBatch} /></label>
+        <label>Heure<input type="time" value={f.time ?? ''} onChange={set('time')} disabled={inBatch} /></label>
+        {brief.topics.length > 0 && <label style={{ gridColumn: '1/-1' }}>Sujet du brief<select value={f.topic_id ?? ''} onChange={set('topic_id')} disabled={inBatch}><option value="">Aucun</option>{brief.topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}
+        <label style={{ gridColumn: '1/-1' }}>Accroche du visuel (*italique* pour la serif)<input value={f.hook} onChange={set('hook')} disabled={inBatch} placeholder="Ex. : Elia tient *ton journal.*" /></label>
+        {!inBatch && network === 'pinterest' && <label style={{ gridColumn: '1/-1' }}>Titre de l’épingle (vide = l’accroche)<input value={f.pin_title ?? ''} onChange={set('pin_title')} maxLength={100} /></label>}
+        {!inBatch && <label style={{ gridColumn: '1/-1' }}>{kind === 'story' ? 'Brief de la story' : network === 'pinterest' ? 'Description de l’épingle' : 'Légende'}<textarea style={{ minHeight: 140 }} value={f.caption ?? ''} onChange={set('caption')} /></label>}
+        <label style={{ gridColumn: '1/-1' }}>Consignes pour la production<input value={f.notes ?? ''} onChange={set('notes')} disabled={inBatch} /></label>
       </div>
+      {inBatch && <CaptionEditor network={proposal.network} type={proposal.type} hook={proposal.hook} caption={proposal.caption} pinTitle={proposal.pin_title} itemId={proposal.item_id} proposalId={proposal.id} />}
       {!inBatch && (
         <div className="acts">
           {isNew ? <><button className="pri" type="button" onClick={() => save()}>Ajouter au mois</button><button type="button" onClick={onClose}>Annuler</button></> : (
