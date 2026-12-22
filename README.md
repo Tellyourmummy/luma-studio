@@ -32,6 +32,7 @@ Back-office des réseaux sociaux de Luma : stratégie mensuelle (Instagram, Face
 | `ROUTINE_PROD_URL`, `ROUTINE_PROD_TOKEN` | Fire URL et jeton de la routine Production (lot 2) |
 | `ROUTINE_EVOL_URL`, `ROUTINE_EVOL_TOKEN` | Fire URL et jeton de la routine Évolutions (lot 3) |
 | `GITHUB_TOKEN` | jeton GitHub limité au dépôt (lot 3, voir « Recommandations et versions ») |
+| `NOTION_TOKEN` | clé de l'intégration Notion (voir « Notion ») |
 
 3. **Deploy**. Après chaque ajout ou modification de variable : **Deployments → ⋯ → Redeploy**.
 
@@ -107,6 +108,20 @@ Facebook reprend les formats d'Instagram : post, carrousel (publié en album mul
 - **Tableau de bord** (page d'accueil) : KPI des 30 derniers jours vs les 30 d'avant par réseau (vues, portée, interactions, taux d'engagement, enregistrements, nouveaux abonnés, posts), meilleurs posts, avancement de la production, 7 prochains jours, et la liste **À faire** (brief à écrire avant le lancement auto, propositions à trier, production à lancer, contenus en erreur, vidéos à générer, contenus à planifier, publications en échec…).
 - **Publication** : par mois, état de chaque contenu retenu et bouton **Planifier sur Buffer** (le navigateur compose les visuels en JPEG, le serveur les envoie à Buffer puis programme le post à la date et l'heure de la stratégie, heure de Madrid, en publication automatique). Carrousel = un post multi-images ; story = un post par écran ; reel et TikTok = la dernière vidéo du studio vidéo ; Pinterest = première image + titre + lien. Replanifier / Retirer sur chaque ligne.
 - Statistiques et états (publié, en échec) rafraîchis chaque matin par la tâche quotidienne et à la demande (au plus toutes les 10 min). Alerte Slack quand tous les contenus retenus d'un mois sont planifiés (interrupteur « Publication »).
+
+## Notion
+Les contenus du studio et la base Notion de l'équipe sont reliés dans les deux sens.
+
+1. Supabase → **SQL Editor** → colle `supabase/migrations/0012_notion.sql` → **Run**.
+2. Notion (administrateur·rice) : crée une **intégration interne** (lecture, modification et ajout de contenu), puis ouvre la base → **••• → Connexions** → ajoute l'intégration.
+3. Vercel → **Settings → Environment Variables** → `NOTION_TOKEN` = la clé de l'intégration (Production + Preview) → **Redeploy**.
+4. Studio → **Réglages → Notion** : vérifie les colonnes reconnues, **Voir ce qui va changer**, **Synchroniser maintenant**, puis coche la synchronisation automatique.
+
+- **Colonnes** reconnues par leur nom : titre, État, Date, Réseau, Format, Légende, Lien studio (URL). Une colonne ou un choix absent est ignoré ; le studio ne modifie jamais la structure de la base.
+- **Studio → Notion** : chaque contenu retenu a sa ligne. L'état passe à « en cours », « à modifier », « programmé » ou « publié » selon la production et Buffer ; « validé par Myriam » n'est jamais posé par le studio.
+- **Notion → studio** : une nouvelle ligne datée devient une proposition du mois (retenue d'office si elle est validée). Les lignes sans date sont listées dans les réglages ; celles déjà programmées ou publiées ne sont pas importées.
+- En production, seules la date (dans le même mois) et la légende sont reprises de Notion ; plus rien une fois le contenu planifié. En cas de changement des deux côtés, rien n'est écrasé : la ligne est à vérifier dans les réglages.
+- Rien n'est supprimé d'un côté quand on supprime de l'autre.
 
 ## Assistant IA
 1. Vercel → projet → **Settings → Environment Variables** → **Add** : nom `ANTHROPIC_API_KEY`, valeur = la clé (sk-ant-…), cocher **Production** et **Preview** → **Save**.

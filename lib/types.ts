@@ -249,3 +249,12 @@ export type Version = { n: number; pr: number; title: string; merged_at: string;
 
 /** Tableau Pinterest d'une épingle. */
 export type PinBoard = { id: string; name: string; by: 'claude' | 'equipe'; reason?: string | null };
+
+/* ------------------------------------------------------------ Notion */
+export type NotionReport = {
+  created: number; imported: number; linked: number; to_notion: number; to_studio: number; remaining: number;
+  /** Lignes à regarder par l'équipe (sans date, modifiées des deux côtés, déjà planifiées…). */
+  issues: { title: string; text: string; url: string | null }[];
+};
+export type NotionConfig = { id: 1; database_url: string | null; auto: boolean; last_sync: string | null; last_error: string | null; report: NotionReport | null };
+export type NotionLink = { id: string; proposal_id: string | null; notion_state: string | null; page_url: string | null };

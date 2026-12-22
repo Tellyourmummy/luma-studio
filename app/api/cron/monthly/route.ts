@@ -4,6 +4,7 @@ import { fireRoutine, routineText } from '@/lib/routine';
 import { MOIS } from '@/lib/constants';
 import { bufferConfigured } from '@/lib/server/buffer';
 import { syncBuffer } from '@/lib/server/buffer-sync';
+import { syncNotion } from '@/lib/server/notion-sync';
 import { launchLab } from '@/lib/server/labo';
 import { syncEvolutions } from '@/lib/server/evolutions';
 
@@ -23,6 +24,9 @@ export async function GET(request: Request) {
   if (bufferConfigured()) {
     try { buffer = await syncBuffer(db, { force: true }); } catch (e) { buffer = { error: e instanceof Error ? e.message : String(e) }; }
   }
+
+  // Notion : après Buffer, pour envoyer les états « programmé » et « publié » à jour (30 s au plus, la suite dépend du même délai).
+  await syncNotion(db, { auto: true, budget: 30_000 }).catch(() => null);
 
   // Recommandations : versions de test et mises en ligne d'après GitHub.
   await syncEvolutions(db).catch(() => null);
