@@ -1,4 +1,5 @@
 'use client';
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { CalendarDays, FlaskConical, GitPullRequest, History, Layers, LayoutDashboard, LogOut, Send, Settings, UserRound, Users } from 'lucide-react';
@@ -32,6 +33,14 @@ export default function Shell({ email, children }: { email: string; children: Re
   const upcoming = plans.filter((p) => p.id >= cur).slice(0, 5);
   const here = (href: string, exact = false) => (exact ? path === href : path === href || path.startsWith(href + '/'));
   const initials = (email.split('@')[0] || '?').split(/[._-]/).map((x) => x[0]).join('').slice(0, 2).toUpperCase();
+
+  // Notion : synchronisation en arrière-plan (le serveur ignore l'appel si elle est désactivée ou récente).
+  useEffect(() => {
+    const sync = () => { if (document.visibilityState === 'visible') fetch('/api/notion/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"auto":true}' }).catch(() => {}); };
+    sync();
+    const t = setInterval(sync, 10 * 60_000 + 5_000);
+    return () => clearInterval(t);
+  }, []);
 
   async function logout() {
     await supabase().auth.signOut();

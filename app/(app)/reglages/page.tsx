@@ -5,6 +5,7 @@ import Migration from '@/components/Migration';
 import SlackSettings from '@/components/SlackSettings';
 import EvolSettings from '@/components/EvolSettings';
 import BufferSettings from '@/components/BufferSettings';
+import NotionSettings from '@/components/NotionSettings';
 import { useLive } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
 import { DEFAULT_NETWORKS, DEFAULT_START, DEFAULT_VOLUMES, monthFromId, monthsAhead, startOf, IG_KINDS, KIND, MOIS, NET, NETWORKS, RHYTHMS, isHttps, type Network, type Rhythm, type Volumes } from '@/lib/constants';
@@ -13,7 +14,7 @@ import type { Settings } from '@/lib/types';
 type IgKey = 'post' | 'carrousel' | 'story' | 'reel';
 const WEEKS = 4.33;
 const perWeek = (n: number) => (n / WEEKS).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-const SECTIONS = [['reseaux', 'Réseaux'], ['volumes', 'Volumes mensuels'], ['auto', 'Calendrier et stratégie automatique'], ['labo', 'Labo'], ['evol', 'Recommandations'], ['buffer', 'Buffer'], ['slack', 'Alertes Slack'], ['figma', 'Figma'], ['reprise', 'Reprise des données']] as const;
+const SECTIONS = [['reseaux', 'Réseaux'], ['volumes', 'Volumes mensuels'], ['auto', 'Calendrier et stratégie automatique'], ['labo', 'Labo'], ['evol', 'Recommandations'], ['buffer', 'Buffer'], ['notion', 'Notion'], ['slack', 'Alertes Slack'], ['figma', 'Figma'], ['reprise', 'Reprise des données']] as const;
 
 function Stepper({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   const set = (v: number) => onChange(Math.max(0, Math.min(200, Math.round(v) || 0)));
@@ -200,6 +201,8 @@ export default function Reglages() {
           <EvolSettings settings={s} />
 
           <BufferSettings />
+
+          <NotionSettings />
 
           <SlackSettings />
 

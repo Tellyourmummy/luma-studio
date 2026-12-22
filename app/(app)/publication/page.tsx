@@ -9,8 +9,8 @@ import { fmtAgo } from '@/components/BufferSettings';
 import { InstaGrid } from '@/components/InstaGrid';
 import { useLive, useSignedUrls } from '@/lib/hooks';
 import { supabase } from '@/lib/supabase/client';
-import { firstMonthId, fmtDate, monthFromId, startOf, type Network } from '@/lib/constants';
-import type { BufferPostRow, Item, PinBoard, Plan, Proposal, Settings } from '@/lib/types';
+import { firstMonthId, fmtDate, isHttps, monthFromId, startOf, type Network } from '@/lib/constants';
+import type { BufferPostRow, Item, NotionLink, PinBoard, Plan, Proposal, Settings } from '@/lib/types';
 
 type Row = { key: string; date: string | null; time: string | null; network: Network; type: string; format: string; hook: string | null; item?: Item; proposal?: Proposal };
 type Issue = { code: string; label: string } | null;
@@ -52,6 +52,8 @@ function PublicationPage() {
   const { rows: items, setRows: setItems } = useLive<Item>('items', { eq: ['month', month], enabled: !!month });
   const { rows: proposals } = useLive<Proposal>('proposals', { eq: ['plan_id', monthId] });
   const { rows: bposts } = useLive<BufferPostRow>('buffer_posts', { order: 'due_at' });
+  const { rows: notion } = useLive<NotionLink>('notion_links');
+  const notionOf = (r: Row) => { const id = r.item?.proposal_id ?? r.proposal?.id; return id ? notion.find((l) => l.proposal_id === id) : undefined; };
   const url = useSignedUrls(items.flatMap((i) => (i.slides ?? []).flatMap((s) => [s.bg, s.fg])));
 
   const [filter, setFilter] = useState<'tous' | 'a_planifier' | 'planifies' | 'a_regler'>('tous');
@@ -219,7 +221,7 @@ function PublicationPage() {
             <div className="scroll"><table className="pubtable">
               <thead><tr><th>Date</th><th>Réseau</th><th>Format</th><th>Accroche</th><th>Buffer</th><th style={{ width: 1 }}><span className="hide">Actions</span></th></tr></thead>
               <tbody>{shown.map((r) => {
-                const i = r.item, iss = issues[r.key], post = postOf(i);
+                const i = r.item, iss = issues[r.key], post = postOf(i), nl = notionOf(r);
                 const thumb = i?.slides?.[0] ? url(i.slides[0].bg) : null;
                 return (
                   <tr key={r.key}>
@@ -231,6 +233,7 @@ function PublicationPage() {
                         {thumb ? <img src={thumb} alt="" /> : <span className="ph" />}
                         <span>{r.hook ? <span className="hook"><Ital text={r.hook} /></span> : <span className="note">Sans accroche</span>}
                           {i && <Link className="note sub" href={`/batchs/${i.batch_id}`}>Voir dans le batch</Link>}
+                          {nl && isHttps(nl.page_url) && <a className="note sub" href={nl.page_url} target="_blank" rel="noopener noreferrer">Notion{nl.notion_state ? ` : ${nl.notion_state}` : ''} ↗</a>}
                           {i && i.network === 'pinterest' && channels.pinterest && (
                             <span className="pinboard" title={i.pin_board?.reason ?? undefined}>
                               <select aria-label="Tableau Pinterest" value={i.pin_board?.id ?? ''} disabled={pinLocked(i) || busy === 'pins' || !boards}
