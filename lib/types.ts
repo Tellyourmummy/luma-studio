@@ -108,6 +108,11 @@ export type Item = {
   layouts?: string[];
   fingerprint?: Fingerprint[];
   pin_board?: PinBoard | null;
+  /** Validation par l'équipe — migration 0013 (voir lib/review.ts) */
+  validated_at?: string | null;
+  validated_by?: string | null;
+  review_note?: string | null;
+  updated_at?: string;
 };
 
 export type BufferCfg = {

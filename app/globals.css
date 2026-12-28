@@ -91,7 +91,8 @@ button.x:hover{background:var(--hover);color:var(--ink)}
 .st.a_reprendre,.st.brouillon,.st.a_valider,.st.visuel_manquant,.st.a_preciser{background:var(--warnbg);color:var(--warn)}
 .st.en_cours,.st.demande,.st.en_preparation,.st.envoye,.st.nouvelle{background:var(--infobg);color:var(--info)}
 .st.en_cours::before,.st.demande::before,.st.en_preparation::before,.st.envoye::before{animation:pulse 1.4s infinite}
-.st.pret,.st.retenue,.st.termine,.st.validee,.st.en_ligne{background:var(--okbg);color:var(--ok)}
+.st.programme{background:var(--infobg);color:var(--info)}
+.st.pret,.st.valide,.st.publie,.st.retenue,.st.termine,.st.validee,.st.en_ligne{background:var(--okbg);color:var(--ok)}
 .st.converti{background:#F4ECE2;color:var(--car)}
 .st.erreur,.st.partiel,.st.non_configure{background:var(--errbg);color:var(--err)}
 .st.ecartee,.st.refusee,.st.retiree{background:transparent;color:var(--mute);text-decoration:line-through;box-shadow:inset 0 0 0 1px var(--line)}
@@ -475,3 +476,63 @@ tr.rowlink:hover td{background:#FBFAF8}
 /* ---------- tableau Pinterest d'une épingle ---------- */
 .pinboard{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
 .pinboard select{min-height:30px;padding:3px 28px 3px 8px;font-size:12.5px;max-width:300px}
+
+/* ---------- mode validation (plein écran) ---------- */
+.rv{position:fixed;inset:0;z-index:8;background:var(--bg);display:flex;flex-direction:column;height:100dvh}
+body:has(.rv) .toast{bottom:auto;top:64px}
+.rvtop{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.rvtitle{display:flex;align-items:baseline;gap:10px;margin-right:auto;overflow:hidden;white-space:nowrap}
+.rvtitle h1{font-size:15px}
+.rvtitle .note{overflow:hidden;text-overflow:ellipsis}
+.rvprog{display:flex;align-items:center;gap:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rvprog .pbar{width:160px}
+.rvmain{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,420px)}
+.rvstage{position:relative;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;background:#ECE6DF}
+.rvstage .rvhint{color:var(--ink2)}
+.rvside{overflow:auto;padding:20px;background:var(--panel);border-left:1px solid var(--line);display:grid;gap:16px;align-content:start}
+.rvside h2{font-size:12px;font-weight:500;color:var(--mute);margin-bottom:6px;letter-spacing:0}
+.rvcap{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.6}
+.rvedit{justify-self:start}
+.rvdeck{position:relative;flex:1;min-height:0;width:100%;display:flex;flex-direction:column;gap:12px}
+.rvtrack{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+.rvtrack::-webkit-scrollbar{display:none}
+.rvpage{flex:0 0 100%;height:100%;display:grid;place-items:center;scroll-snap-align:center;scroll-snap-stop:always}
+.rvframe{position:relative;height:100%;max-width:100%}
+.rvframe img,.rvthumbs img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.rvarrow{position:absolute;top:calc(50% - 50px);width:44px;min-height:44px;padding:0;border-radius:50%}
+.rvarrow.l{left:0}.rvarrow.r{right:0}
+.rvarrow:disabled{visibility:hidden}
+.rvthumbs{display:flex;justify-content:center;gap:8px;flex:none}
+.rvthumbs button{position:relative;height:64px;min-height:0;padding:0;border-radius:6px;overflow:hidden;opacity:.6}
+.rvthumbs button[aria-current=true]{opacity:1;border-color:var(--esp);box-shadow:0 0 0 1px var(--esp)}
+.rvvideo{flex:1;min-height:0;max-width:100%;border-radius:12px;background:#000}
+.rvanim{position:relative;flex:1;min-height:0;max-width:100%;display:flex;flex-direction:column;align-items:center;gap:8px}
+.rvanim canvas{flex:1;min-height:0;max-width:100%;object-fit:contain;border-radius:12px}
+.rvanim .vbar{width:100%;flex:none}
+.rvplay{position:absolute;left:10px;bottom:24px;width:40px;min-height:40px;padding:0;border-radius:50%}
+.rvbar{background:var(--panel);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.rvacts{display:flex;justify-content:center;gap:12px}
+.rvacts button{min-height:48px;padding:0 22px;font-size:15px}
+.rvacts kbd{font:500 11px/1.6 var(--font-sans),system-ui,sans-serif;border:1px solid currentColor;border-radius:5px;padding:0 6px;opacity:.6}
+.rvacts .rvok,.rvacts .rvno{min-width:180px}
+.rvok{background:var(--ok);border-color:var(--ok);color:#fff}
+.rvok:hover{background:#256A42}
+.rvno{color:var(--err);border-color:#e3b4ac}
+.rvno:hover{background:var(--errbg)}
+.rvrefuse{display:grid;gap:10px;max-width:760px;margin:0 auto}
+.rvrefuse textarea{width:100%;min-height:64px}
+.rvend{flex:1;overflow:auto;display:grid;place-items:center;padding:20px}
+.rvendbox{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);padding:28px;width:min(560px,100%);display:grid;gap:14px}
+.rvendbox h2{font-size:20px}
+.rvendbox p{margin:0}
+.rvendbox ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:36vh;overflow:auto}
+@media(hover:none){.rvacts kbd{display:none}}
+@media(max-width:860px){
+  .rvtitle .note,.rvprog .pbar{display:none}
+  .rvtop{gap:10px;padding:8px 12px}
+  .rvmain{display:block;overflow:auto}
+  .rvstage{height:62dvh;padding:12px}
+  .rvside{border-left:0;border-top:1px solid var(--line);overflow:visible}
+  .rvacts{gap:8px}
+  .rvacts button,.rvacts .rvok,.rvacts .rvno{flex:1;min-width:0;padding:0 10px}
+}

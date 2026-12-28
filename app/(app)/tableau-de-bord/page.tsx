@@ -6,6 +6,7 @@ import { Bar, Ital, NetTag, Seg, Status, TypeTag, useToast } from '@/components/
 import { fmtAgo } from '@/components/BufferSettings';
 import { useLive } from '@/lib/hooks';
 import { firstMonthId, fmtDate, inCalendar, isoDay, MOIS, monthFromId, NET, plain, type Network } from '@/lib/constants';
+import { reviewCounts } from '@/lib/review';
 import type { Batch, BufferPostRow, BufferStat, Item, Plan, Proposal, Run, Settings } from '@/lib/types';
 
 type M = Record<string, number>;
@@ -143,6 +144,8 @@ export default function Dashboard() {
       if (err) t.push({ id: `berr-${bt.id}`, level: 'urgent', href: `/batchs/${bt.id}`, cta: 'Corriger', label: <>{err} contenu{err > 1 ? 's' : ''} en erreur</>, detail: bt.name });
       if (redo && bt.status !== 'demande' && bt.status !== 'en_cours') t.push({ id: `bredo-${bt.id}`, level: 'normal', href: `/batchs/${bt.id}`, cta: 'Relancer', label: <>{redo} contenu{redo > 1 ? 's' : ''} à reprendre</>, detail: `${bt.name} · relance la génération du batch.` });
       if (miss) t.push({ id: `bmiss-${bt.id}`, level: 'normal', href: `/batchs/${bt.id}`, cta: 'Déposer', label: <>{miss} visuel{miss > 1 ? 's' : ''} à fournir</>, detail: `${bt.name} · couverture de livre, produit… Claude l’intègre ensuite.` });
+      const toCheck = reviewCounts(its).a_valider;
+      if (toCheck) t.push({ id: `bval-${bt.id}`, level: 'normal', href: `/validation?batch=${bt.id}`, cta: 'Valider', label: <>{toCheck} contenu{toCheck > 1 ? 's' : ''} à valider</>, detail: bt.name });
       if (vids) t.push({ id: `bvid-${bt.id}`, level: 'normal', href: `/batchs/${bt.id}`, cta: 'Générer', label: <>{vids} vidéo{vids > 1 ? 's' : ''} à générer</>, detail: `${bt.name} · studio vidéo.` });
     }
     if (bufferOn) {
@@ -255,7 +258,7 @@ export default function Dashboard() {
                     <span className="d">{fmtDate(i.date_iso)}<small>{i.time || '18:30'}</small></span>
                     <span className="h"><span className="tags"><NetTag n={i.network} /><TypeTag type={i.type} format={i.format} /></span><span className="hook"><Ital text={i.hook} /></span></span>
                     {i.buffer_status === 'planifie' || i.buffer_status === 'publie' ? <Status s={i.buffer_status === 'publie' ? 'termine' : 'en_cours'} label={i.buffer_status === 'publie' ? 'Publié' : 'Planifié'} />
-                      : i.status === 'pret' ? <Status s="a_reprendre" label="À planifier" /> : <Status s={i.status} />}
+                      : i.status === 'pret' ? (i.validated_at ? <Status s="valide" label="Validé, à planifier" /> : <Status s="a_valider" />) : <Status s={i.status} />}
                   </li>
                 ))}</ul>
               )}

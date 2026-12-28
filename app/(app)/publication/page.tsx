@@ -8,6 +8,7 @@ import { fmtAgo } from '@/components/BufferSettings';
 import { InstaGrid } from '@/components/InstaGrid';
 import { useLive, useSignedUrls } from '@/lib/hooks';
 import { scheduleContent, unscheduleContent } from '@/lib/schedule';
+import { reviewState } from '@/lib/review';
 import { firstMonthId, fmtDate, isHttps, monthFromId, startOf, type Network } from '@/lib/constants';
 import type { BufferPostRow, Item, NotionLink, PinBoard, Plan, Proposal, Settings } from '@/lib/types';
 
@@ -106,6 +107,8 @@ function PublicationPage() {
   async function scheduleAll(list: Row[]) {
     const todo = list.map((r) => r.item!).filter(Boolean);
     if (!todo.length) return;
+    const waiting = todo.filter((i) => reviewState(i) === 'a_valider').length;
+    if (waiting && !window.confirm(`${waiting} contenu(s) sur ${todo.length} ne sont pas encore validés. Les planifier quand même ?`)) return;
     stop.current = false;
     let errors = 0;
     for (let k = 0; k < todo.length; k++) {
@@ -223,7 +226,7 @@ function PublicationPage() {
                     <td>
                       {i?.buffer_status ? <Status s={i.buffer_status === 'planifie' ? 'en_cours' : i.buffer_status === 'publie' ? 'termine' : i.buffer_status === 'en_cours' ? 'demande' : 'erreur'} label={BUF_LABEL[i.buffer_status]} />
                         : iss ? <Status s={iss.code === 'a_produire' || iss.code === 'pas_pret' ? 'en_attente' : 'a_reprendre'} label={iss.label} />
-                        : <Status s="proposee" label="Prêt à planifier" />}
+                        : i && reviewState(i) === 'a_valider' ? <Status s="a_valider" /> : <Status s="valide" label="Validé, à planifier" />}
                       {i?.buffer_status === 'erreur' && i.buffer_error && <div className="note err">{i.buffer_error}</div>}
                       {i && i.buffer_status !== 'erreur' && iss && i.buffer_status == null && iss.code === 'video' && <Link className="note sub" href={`/batchs/${i.batch_id}`}>Générer les vidéos dans le batch</Link>}
                     </td>

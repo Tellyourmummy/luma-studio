@@ -16,7 +16,7 @@
 //   batch <batchId>                      batch + contenus
 //   batch:set <batchId> <fichier.json>
 //   item:claim <itemId>                  passe en_attente/a_reprendre → en_cours (sinon refus)
-//   item:set <itemId> <fichier.json>
+//   item:set <itemId> <fichier.json>     (caption / pin_title : seulement si l'équipe demande de corriger la légende)
 //   upload <fichier local> <chemin dans le bucket media>
 //   download <chemin dans le bucket media> <fichier local>   (visuels déposés par l'équipe : items.missing[].file)
 //   run:done <strategie|batch|labo|evolution> <cible> <termine|erreur> [message]
@@ -72,7 +72,7 @@ function checkId(v, re, what) { if (!re.test(v || '')) fail(`${what} invalide : 
 
 const PLAN_FIELDS = ['name', 'status', 'summary', 'objectives', 'pillars', 'rhythm', 'kpis', 'trends', 'moments', 'error', 'brief'];
 const PROP_FIELDS = ['network', 'date', 'time', 'type', 'format', 'pillar', 'trend', 'hook', 'objective', 'caption', 'notes', 'topic_id'];
-const ITEM_FIELDS = ['status', 'error', 'rubrique', 'decisions', 'figma_url', 'figma_page_url', 'slides', 'videos', 'animated', 'hook', 'revision', 'preset', 'layouts', 'fingerprint', 'missing'];
+const ITEM_FIELDS = ['status', 'error', 'rubrique', 'decisions', 'figma_url', 'figma_page_url', 'slides', 'videos', 'animated', 'hook', 'revision', 'preset', 'layouts', 'fingerprint', 'missing', 'caption', 'pin_title'];
 const LAYOUT_FIELDS = ['code', 'name', 'description', 'format', 'role', 'networks', 'fields', 'spec', 'sample', 'stress', 'preview_url', 'figma_url'];
 const EVOL_FIELDS = ['status', 'title', 'summary', 'test_steps', 'migration', 'branch', 'pr_number', 'pr_url', 'head_sha', 'error', 'started_at', 'ready_at'];
 const RUN_FIELDS = ['status', 'title', 'figma_page_url', 'error', 'started_at', 'finished_at', 'count'];
@@ -197,7 +197,11 @@ switch (cmd) {
   }
   case 'item:set': {
     const id = checkId(args[0], /^[a-z0-9-]{3,60}$/i, 'Contenu');
-    await rest('PATCH', 'items', `id=${eq(id)}`, pick(await readJson(args[1]), ITEM_FIELDS), 'return=minimal');
+    const patch = pick(await readJson(args[1]), ITEM_FIELDS);
+    const [row] = await rest('PATCH', 'items', `id=${eq(id)}`, patch, 'return=representation');
+    // Légende corrigée : même texte sur la proposition de la stratégie.
+    const text = pick(patch, ['caption', 'pin_title']);
+    if (row?.proposal_id && Object.keys(text).length) await rest('PATCH', 'proposals', `id=${eq(row.proposal_id)}`, text, 'return=minimal');
     out({ item: id });
     break;
   }
