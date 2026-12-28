@@ -1,11 +1,12 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useToast } from './ui';
 import { plain, type Network } from '@/lib/constants';
 import { supabase } from '@/lib/supabase/client';
 import type { Item } from '@/lib/types';
 
 type BufferStatus = Item['buffer_status'];
+export type CaptionDraft = { caption: string; pinTitle?: string };
 
 /** Garde le texte tel qu'écrit (sauts de ligne, emojis, hashtags) ; seuls les retours chariot Windows sont normalisés. */
 const clean = (s: string) => s.replace(/\r\n?/g, '\n');
@@ -49,9 +50,11 @@ export function BufferNotice({ status }: { status: BufferStatus | undefined }) {
 }
 
 /** Champ(s) de légende avec bouton « Enregistrer » : batch (fiche du contenu) et stratégie (contenu déjà en production). */
-export function CaptionEditor({ network, type, hook, caption, pinTitle, itemId, proposalId, bufferStatus }: {
+export function CaptionEditor({ network, type, hook, caption, pinTitle, itemId, proposalId, bufferStatus, onDraft, onSaved }: {
   network: Network; type: string; hook: string | null; caption: string | null; pinTitle?: string | null;
   itemId: string | null; proposalId: string | null; bufferStatus?: BufferStatus;
+  /** Fiche du contenu : reçoit le texte en cours d'écriture (null si tout est enregistré) ; l'alerte Buffer est alors affichée par la fiche. */
+  onDraft?: (d: CaptionDraft | null) => void; onSaved?: () => void;
 }) {
   const toast = useToast();
   const pin = network === 'pinterest';
@@ -64,11 +67,15 @@ export function CaptionEditor({ network, type, hook, caption, pinTitle, itemId, 
 
   // Mise à jour en temps réel (autre onglet, autre membre) : on la reprend tant que rien n'est en cours d'écriture.
   useEffect(() => {
-    if (dirty) return;
+    const same = clean(text) === clean(caption ?? '') && (!pin || title.trim() === (pinTitle ?? ''));
+    if (dirty && !same) return;
     setText(caption ?? ''); setTitle(pinTitle ?? ''); setSaved({ text: caption ?? '', title: pinTitle ?? '' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [caption, pinTitle]);
   useEffect(() => setBuffer(bufferStatus), [bufferStatus]);
+  const draft = useRef(onDraft);
+  useEffect(() => { draft.current = onDraft; });
+  useEffect(() => { draft.current?.(dirty ? { caption: text, ...(pin ? { pinTitle: title } : {}) } : null); }, [dirty, text, title, pin]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -77,7 +84,8 @@ export function CaptionEditor({ network, type, hook, caption, pinTitle, itemId, 
       const b = await saveCaption({ itemId, proposalId, caption: text, ...(pin ? { pinTitle: title } : {}) });
       setSaved({ text, title });
       if (b !== undefined && b !== null) setBuffer(b);
-      toast(b === 'planifie' || b === 'en_cours' ? 'Légende enregistrée. Pense à la mettre à jour sur Buffer (Replanifier).' : pin ? 'Titre et description enregistrés.' : 'Légende enregistrée.');
+      onSaved?.();
+      toast(b === 'planifie' || b === 'en_cours' ? 'Légende enregistrée. Pense à mettre à jour le post programmé.' : pin ? 'Titre et description enregistrés.' : 'Légende enregistrée.');
     } catch (err) {
       toast('Enregistrement impossible : ' + (err instanceof Error ? err.message : String(err)));
     }
@@ -90,7 +98,7 @@ export function CaptionEditor({ network, type, hook, caption, pinTitle, itemId, 
       <h3 style={{ fontSize: 18, margin: 0 }}>{pin ? 'Titre et description de l’épingle' : story ? 'Brief de la story' : 'Légende'}</h3>
       {pin && <label>Titre de l’épingle<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} placeholder={plain(hook) || 'Titre clair avec les mots-clés du sujet'} /><span className="note">Vide = l’accroche du visuel. 100 caractères maximum.</span></label>}
       <label>{pin ? 'Description' : story ? 'Brief' : 'Texte de la publication'}<textarea style={{ minHeight: 160 }} value={text} onChange={(e) => setText(e.target.value)} /></label>
-      <BufferNotice status={buffer} />
+      {(!onDraft || buffer === 'publie') && <BufferNotice status={buffer} />}
       <div className="acts">
         <button className="dark" type="submit" disabled={busy || !dirty}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
         <span className="note">Ne relance pas la génération du visuel et ne change pas le statut.</span>

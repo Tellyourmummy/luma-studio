@@ -1,9 +1,9 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { plain } from '@/lib/constants';
+import { madridToUtc, plain } from '@/lib/constants';
 import type { Item } from '@/lib/types';
 import type { Network } from '@/lib/constants';
-import { BufferError, createPost, deletePost, madridToUtc, uploadFromUrl, type CreatePost } from './buffer';
+import { BufferError, createPost, deletePost, uploadFromUrl, type CreatePost } from './buffer';
 import { resolveBoard } from './pin-board';
 
 export type BufferCfg = {
@@ -40,14 +40,17 @@ export async function unscheduleItem(db: SupabaseClient, item: Pick<Item, 'id'> 
 
 /**
  * Planifie un contenu « prêt » sur Buffer à sa date (heure de Madrid).
+ * `when` : nouvelle date choisie dans la fiche, enregistrée sur le contenu et sa proposition avant l'envoi.
  * Images : fichiers JPEG déjà composés par le navigateur dans media/buffer/<item>/… (paths) ; vidéos : dernier MP4 du contenu.
  */
-export async function scheduleItem(db: SupabaseClient, itemId: string, paths: string[]) {
+export async function scheduleItem(db: SupabaseClient, itemId: string, paths: string[], when?: { date: string; time: string }) {
   const cfg = await readCfg(db);
   const { data: item, error } = await db.from('items').select('*').eq('id', itemId).maybeSingle();
   if (error) throw new BufferError(error.message, 500);
   if (!item) throw new BufferError('Contenu introuvable.', 404);
   const it = item as Item & { buffer_post_ids: string[] | null };
+
+  if (when) { it.date_iso = when.date; it.time = when.time; }
 
   if (!cfg.organization_id) throw new BufferError('Choisis l’organisation Buffer dans Réglages → Buffer.', 400, 'config');
   const channelId = cfg.channels?.[it.network];
@@ -55,7 +58,7 @@ export async function scheduleItem(db: SupabaseClient, itemId: string, paths: st
   if (it.status !== 'pret') throw new BufferError('Ce contenu n’est pas encore prêt.', 400);
   if (!it.date_iso) throw new BufferError('Ce contenu n’a pas de date de publication.', 400);
   const dueAt = madridToUtc(it.date_iso, it.time);
-  if (new Date(dueAt).getTime() < Date.now() + 5 * 60_000) throw new BufferError('La date de publication est passée : change-la dans la stratégie ou publie ce contenu à la main.', 400, 'date');
+  if (new Date(dueAt).getTime() < Date.now() + 5 * 60_000) throw new BufferError('La date de publication est passée : change-la dans la fiche du contenu ou publie ce contenu à la main.', 400, 'date');
 
   const isVideo = it.type === 'reel' || it.type === 'video';
   let files: { path: string; name: string }[];
@@ -71,6 +74,14 @@ export async function scheduleItem(db: SupabaseClient, itemId: string, paths: st
   // Pinterest : tableau choisi par Claude d'après le contenu (ou par l'équipe), avant tout envoi.
   const board = it.network === 'pinterest' ? await resolveBoard(db, cfg, it) : null;
 
+  if (when) {
+    const { error: we } = await db.from('items').update({ date_iso: when.date, time: when.time }).eq('id', it.id);
+    if (we) throw new BufferError(we.message, 500);
+    if (it.proposal_id) {
+      const { error: pe } = await db.from('proposals').update({ date: when.date, time: when.time }).eq('id', it.proposal_id);
+      if (pe) throw new BufferError(pe.message, 500);
+    }
+  }
   await db.from('items').update({ buffer_status: 'en_cours', buffer_error: null }).eq('id', it.id);
   const created: string[] = [];
   try {
@@ -116,6 +127,6 @@ export async function scheduleItem(db: SupabaseClient, itemId: string, paths: st
 
   const now = new Date().toISOString();
   await db.from('items').update({ buffer_status: 'planifie', buffer_post_ids: created, buffer_error: null, buffer_due_at: dueAt, buffer_scheduled_at: now }).eq('id', it.id);
-  await db.from('buffer_posts').upsert(created.map((id) => ({ id, item_id: it.id, channel_id: channelId, network: it.network, status: 'scheduled', due_at: dueAt, text: cut(String(it.caption ?? ''), 500), synced_at: now })));
+  await db.from('buffer_posts').upsert(created.map((id) => ({ id, item_id: it.id, channel_id: channelId, network: it.network, status: 'scheduled', due_at: dueAt, text: String(it.caption ?? '').slice(0, 1000), synced_at: now })));
   return { post_ids: created, due_at: dueAt };
 }

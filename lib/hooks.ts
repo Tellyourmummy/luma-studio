@@ -78,3 +78,13 @@ export function useSignedUrls(paths: (string | null | undefined)[]) {
   return (p?: string | null) => (p ? urlCache.get(p)?.url ?? null : null);
 }
 export function signedUrlNow(p: string) { return urlCache.get(p)?.url ?? null; }
+/** Moment où le lien en cache a été signé (null si aucun). */
+export function urlSignedAt(p: string) { const c = urlCache.get(p); return c ? c.exp - 3600_000 : null; }
+/** Remplace les liens en cache : à utiliser quand un fichier a été réécrit au même chemin. */
+export async function refreshSignedUrls(paths: (string | null | undefined)[]) {
+  const list = Array.from(new Set(paths.filter((p): p is string => !!p)));
+  if (!list.length) return;
+  const { data, error } = await supabase().storage.from('media').createSignedUrls(list, 3600);
+  if (error) throw new Error('Lecture des visuels impossible : ' + error.message);
+  (data ?? []).forEach((d) => { if (d.signedUrl && d.path) urlCache.set(d.path, { url: d.signedUrl, exp: Date.now() + 3600_000 }); });
+}

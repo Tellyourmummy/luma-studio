@@ -25,12 +25,15 @@ export const useToast = () => useContext(ToastCtx);
 /* ------------------------------------------------------------ dialog */
 export function Dialog({ title, onClose, children, narrow, extra }: { title: React.ReactNode; onClose: () => void; children: React.ReactNode; narrow?: boolean; extra?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
+  // À l'ouverture seulement : une mise à jour en temps réel ne doit pas déplacer le focus pendant la saisie.
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
     document.addEventListener('keydown', k);
     ref.current?.querySelector<HTMLElement>('input,select,textarea,button')?.focus();
     return () => document.removeEventListener('keydown', k);
-  }, [onClose]);
+  }, []);
   return (
     <div className="ov" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`dlg ${narrow ? 'narrow' : ''}`} role="dialog" aria-modal="true" ref={ref}>

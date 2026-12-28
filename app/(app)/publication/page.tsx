@@ -4,11 +4,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { Bar, Ital, Kpi, NetTag, Seg, Status, TypeTag, useToast } from '@/components/ui';
-import { slideImage } from '@/components/media';
 import { fmtAgo } from '@/components/BufferSettings';
 import { InstaGrid } from '@/components/InstaGrid';
 import { useLive, useSignedUrls } from '@/lib/hooks';
-import { supabase } from '@/lib/supabase/client';
+import { scheduleContent, unscheduleContent } from '@/lib/schedule';
 import { firstMonthId, fmtDate, isHttps, monthFromId, startOf, type Network } from '@/lib/constants';
 import type { BufferPostRow, Item, NotionLink, PinBoard, Plan, Proposal, Settings } from '@/lib/types';
 
@@ -17,7 +16,6 @@ type Issue = { code: string; label: string } | null;
 
 const BUF_LABEL: Record<string, string> = { en_cours: 'Envoi…', planifie: 'Planifié', publie: 'Publié', erreur: 'Erreur Buffer' };
 const isVideo = (t: string) => t === 'reel' || t === 'video';
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function issueOf(r: Row, channels: Partial<Record<Network, string>>): Issue {
   const i = r.item;
@@ -85,7 +83,6 @@ function PublicationPage() {
     if (done || errors) toast(board === 'auto' ? `${done} épingle(s) rangée(s) par Claude${errors ? `, ${errors} en erreur` : ''}.` : 'Tableau enregistré.');
   }
   const stop = useRef(false);
-  const uploads = useRef<number[]>([]);
 
   const rows: Row[] = useMemo(() => {
     const out: Row[] = items.map((i) => ({ key: i.id, date: i.date_iso, time: i.time, network: i.network, type: i.type, format: i.format, hook: i.hook, item: i }));
@@ -106,29 +103,6 @@ function PublicationPage() {
     : filter === 'planifies' ? planned.includes(r) || published.includes(r)
     : toFix.includes(r));
 
-  /** Compose les écrans en JPEG, les dépose dans le stockage puis demande la planification. */
-  async function scheduleOne(i: Item) {
-    const paths: string[] = [];
-    if (!isVideo(i.type)) {
-      const slides = i.network === 'pinterest' ? i.slides.slice(0, 1) : i.slides;
-      // Buffer accepte 30 envois de fichiers par minute : on garde de la marge.
-      const now = Date.now();
-      uploads.current = uploads.current.filter((t) => now - t < 60_000);
-      if (uploads.current.length + slides.length > 24) await sleep(60_000 - (now - uploads.current[0]) + 500);
-      for (let k = 0; k < slides.length; k++) {
-        const blob = await slideImage(slides[k], 'image/jpeg', 0.92);
-        const path = `buffer/${i.id}/${k + 1}.jpg`;
-        const { error } = await supabase().storage.from('media').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
-        if (error) throw new Error('Dépôt de l’image impossible : ' + error.message);
-        paths.push(path);
-      }
-      uploads.current.push(...slides.map(() => Date.now()));
-    } else uploads.current.push(Date.now());
-    const res = await fetch('/api/buffer/schedule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item_id: i.id, paths }) });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) { const e = new Error(body.error || `Erreur ${res.status}`) as Error & { status?: number }; e.status = res.status; throw e; }
-  }
-
   async function scheduleAll(list: Row[]) {
     const todo = list.map((r) => r.item!).filter(Boolean);
     if (!todo.length) return;
@@ -138,7 +112,7 @@ function PublicationPage() {
       if (stop.current) break;
       const i = todo[k];
       setRun({ done: k, total: todo.length, errors, label: `${fmtDate(i.date_iso)} · ${i.network} · ${String(i.hook ?? '').replace(/\*/g, '').slice(0, 60)}` });
-      try { await scheduleOne(i); } catch (e) {
+      try { await scheduleContent(i.id); } catch (e) {
         errors++;
         const err = e as Error & { status?: number };
         if (err.status === 429 || err.status === 503 || err.status === 401) { toast(err.message); break; }
@@ -150,15 +124,13 @@ function PublicationPage() {
 
   async function single(i: Item) {
     setBusy(i.id);
-    try { await scheduleOne(i); toast('Contenu planifié sur Buffer.'); } catch (e) { toast((e as Error).message); }
+    try { await scheduleContent(i.id); toast('Contenu planifié sur Buffer.'); } catch (e) { toast((e as Error).message); }
     setBusy(null);
   }
   async function remove(i: Item) {
     setBusy(i.id);
-    const res = await fetch('/api/buffer/unschedule', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item_id: i.id }) });
-    const body = await res.json().catch(() => ({}));
+    try { await unscheduleContent(i.id); toast('Retiré de Buffer.'); } catch (e) { toast((e as Error).message); }
     setBusy(null);
-    toast(res.ok ? 'Retiré de Buffer.' : body.error || 'Retrait impossible.');
   }
   async function sync() {
     setBusy('sync');

@@ -7,6 +7,7 @@ import { useLaunch } from '@/components/Launch';
 import { DeleteBatchDialog } from '@/components/DeleteBatch';
 import { resetBatch } from '@/lib/batches';
 import { ItemDetail, VideoStudio } from '@/components/ItemDialogs';
+import { scheduleBadge } from '@/components/Schedule';
 import { BatchVideosButton } from '@/components/BatchVideos';
 import { Layers, Preview, batchZip, isAnimated, itemImages, itemPaths } from '@/components/media';
 import { useLive, useSignedUrls } from '@/lib/hooks';
@@ -111,7 +112,7 @@ export default function BatchPage() {
                     {i.status === 'visuel_manquant' && <button type="button" className="badge miss" style={{ left: 8, top: 'auto', bottom: 8, border: 0, minHeight: 0, boxShadow: 'none', cursor: 'pointer' }} onClick={() => setDetail(i.id)}>Visuel à fournir</button>}
                   </div>
                   <div className="cbody">
-                    <div className="crow"><span className="chip">{String(i.idx).padStart(2, '0')}</span><NetTag n={i.network} /><TypeTag type={i.type} format={i.format} /><Status s={i.status} /></div>
+                    <div className="crow"><span className="chip">{String(i.idx).padStart(2, '0')}</span><NetTag n={i.network} /><TypeTag type={i.type} format={i.format} />{scheduleBadge(i) ?? <Status s={i.status} />}</div>
                     <div className="ctitle">{title(i)}</div>
                     {(i.date_iso || i.time) && <div className="cmeta">{fmtDate(i.date_iso)}{i.time ? ` · ${i.time}` : ''}</div>}
                     <div className="cacts">{actions(i)}</div>
@@ -131,7 +132,7 @@ export default function BatchPage() {
                 <td style={{ maxWidth: 420 }}><div style={{ fontWeight: 500 }}>{title(i)}</div><div className="note" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.caption}</div></td>
                 <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(i.date_iso)}<div className="note">{i.time}</div></td>
                 <td>{isVertical(i.type) ? <label className="row" style={{ fontSize: 13 }}><input type="checkbox" checked={isAnimated(i)} onChange={(e) => toggleAnim(i, e.target.checked)} />Animé</label> : <span className="note">Image</span>}</td>
-                <td><Status s={i.status} /></td>
+                <td>{scheduleBadge(i) ?? <Status s={i.status} />}</td>
                 <td><div className="acts" style={{ flexWrap: 'nowrap' }}>{actions(i)}</div></td>
               </tr>
             ))}</tbody>
