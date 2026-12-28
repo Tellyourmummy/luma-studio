@@ -9,20 +9,21 @@ export const PRESETS: Record<'doux' | 'dyn', Preset> = {
 export type Layer = { bg: HTMLImageElement; fg: HTMLImageElement | null; blocks: { x: number; y: number; w: number; h: number }[] };
 
 const ease = (p: number) => 1 - Math.pow(1 - Math.min(Math.max(p, 0), 1), 3);
-const cache = new Map<string, Promise<HTMLImageElement>>();
+const cache = new Map<string, { url: string; p: Promise<HTMLImageElement> }>();
 
-/** Charge une image (URL signée) ; la clé de cache est le chemin de stockage, pas l'URL qui expire. */
+/** Charge une image (URL signée) ; gardée par chemin de stockage tant que son lien ne change pas. */
 export function loadImg(key: string, url: string) {
-  let p = cache.get(key);
+  const hit = cache.get(key);
+  let p = hit?.url === url ? hit.p : undefined; // lien renouvelé : le fichier a pu changer
   if (!p) {
-    p = new Promise((res, rej) => {
+    p = new Promise<HTMLImageElement>((res, rej) => {
       const im = new Image();
       im.crossOrigin = 'anonymous';
       im.onload = () => res(im);
       im.onerror = () => { cache.delete(key); rej(new Error('image')); };
       im.src = url;
     });
-    cache.set(key, p);
+    cache.set(key, { url, p });
   }
   return p;
 }

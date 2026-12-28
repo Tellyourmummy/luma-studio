@@ -155,19 +155,3 @@ export async function aggregates(organizationId: string, wanted: { alias: string
   });
   return gql<Record<string, { metrics: { type: string; value: number; unit: string }[] | null; metricsUpdatedAt: string | null }>>(`query G(${defs.join(', ')}) { ${fields.join('\n')} }`, vars);
 }
-
-// ------------------------------------------------------------------ dates
-/** « 2027-02-14 » + « 18:30 » à l'heure de Madrid → instant UTC (ISO). */
-export function madridToUtc(date: string, time?: string | null) {
-  const [y, m, d] = date.split('-').map(Number);
-  const [hh, mm] = (/^\d{1,2}:\d{2}/.test(time ?? '') ? time! : '18:30').split(':').map(Number);
-  const guess = Date.UTC(y, m - 1, d, hh, mm);
-  const offset = (at: number) => {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
-      .formatToParts(new Date(at)).map((x) => [x.type, x.value]));
-    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - at;
-  };
-  let t = guess - offset(guess);
-  t = guess - offset(t);
-  return new Date(t).toISOString();
-}

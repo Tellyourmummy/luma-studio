@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase/client';
 import type { Item, Missing } from '@/lib/types';
 import { useLaunch } from './Launch';
 import { CaptionEditor } from './CaptionEditor';
+import { ScheduleButton, SchedulePanel, useSchedule } from './Schedule';
 
 type Url = (p?: string | null) => string | null;
 
@@ -16,19 +17,26 @@ export function ItemDetail({ item: i, url, onClose, onStudio }: { item: Item; ur
   const toast = useToast();
   const [rev, setRev] = useState(i.revision ?? '');
   const v = isVertical(i.type);
+  const { launch, dialog } = useLaunch();
+  const sched = useSchedule(i, url, onStudio);
+  const [sending, setSending] = useState(false);
   async function setAnimated(on: boolean) {
     const { error } = await supabase().from('items').update({ animated: on }).eq('id', i.id);
     toast(error ? 'Enregistrement impossible : ' + error.message : on ? 'Marqué comme animé.' : 'Marqué comme image fixe.');
   }
-  async function sendRevision(e: React.FormEvent) {
-    e.preventDefault();
-    if (!rev.trim()) return;
+  /** La fiche reste ouverte : le statut s'y met à jour, et le post peut être programmé dès que le nouveau visuel est prêt. */
+  async function sendRevision(andLaunch: boolean) {
+    if (!rev.trim()) return toast('Écris d’abord la modification à faire.');
+    setSending(true);
     const { error } = await supabase().from('items').update({ revision: rev.trim(), status: 'a_reprendre' }).eq('id', i.id);
     if (error) toast('Enregistrement impossible : ' + error.message);
-    else { toast('Modification enregistrée. Lance la génération pour l’appliquer.'); onClose(); }
+    else if (andLaunch) await launch({ kind: 'batch', mode: 'batch', targets: [i.batch_id] });
+    else toast('Modification enregistrée. Lance la génération pour l’appliquer.');
+    setSending(false);
   }
-  return (
-    <Dialog title={<>{i.hook ? <Ital text={i.hook} /> : plain(i.caption).slice(0, 60)} <span className="note" style={{ fontWeight: 400 }}>n°{i.idx}</span></>} onClose={onClose} extra={<Status s={i.status} />}>
+  return (<>
+    <Dialog title={<>{i.hook ? <Ital text={i.hook} /> : plain(i.caption).slice(0, 60)} <span className="note" style={{ fontWeight: 400 }}>n°{i.idx}</span></>} onClose={sched.open ? () => {} : onClose} extra={<>{sched.badge ?? <Status s={i.status} />}<ScheduleButton s={sched} /></>}>
+      {sched.alert}
       <div className="acts">
         <NetTag n={i.network} /><TypeTag type={i.type} format={i.format} />
         {(i.date_iso || i.time) && <span className="chip">{fmtDate(i.date_iso)}{i.time ? ` · ${i.time}` : ''}</span>}
@@ -56,13 +64,17 @@ export function ItemDetail({ item: i, url, onClose, onStudio }: { item: Item; ur
       {(i.rubrique || i.decisions.length > 0) && <div><h3 style={{ fontSize: 18, marginBottom: 8 }}>Choix de Claude</h3><div className="pre">{[i.rubrique ? `Rubrique : ${i.rubrique}` : '', ...i.decisions].filter(Boolean).join('\n')}</div></div>}
       {(i.missing ?? []).some((m) => !m.integrated_at) && <MissingPanel item={i} url={url} onDone={onClose} />}
       {i.error && <div className="errbox">{i.error}</div>}
-      <CaptionEditor network={i.network} type={i.type} hook={i.hook} caption={i.caption} pinTitle={i.pin_title} itemId={i.id} proposalId={i.proposal_id} bufferStatus={i.buffer_status} />
+      <CaptionEditor network={i.network} type={i.type} hook={i.hook} caption={i.caption} pinTitle={i.pin_title} itemId={i.id} proposalId={i.proposal_id} bufferStatus={i.buffer_status} onDraft={sched.setDraft} onSaved={sched.captionSaved} />
+      <SchedulePanel s={sched} />
       {i.notes && <p className="note" style={{ margin: 0 }}>Consignes : {i.notes}</p>}
-      <form onSubmit={sendRevision} style={{ display: 'grid', gap: 10 }}>
+      <form onSubmit={(e) => { e.preventDefault(); sendRevision(true); }} style={{ display: 'grid', gap: 10 }}>
         <label>Demander une modification à Claude<textarea value={rev} onChange={(e) => setRev(e.target.value)} placeholder="Ex. : couverture plus sombre, remplacer la photo de la slide 3, titre plus court…" /></label>
-        <div className="acts"><button className="pri" type="submit">Renvoyer en génération</button></div>
+        <div className="acts"><button className="dark" type="submit" disabled={sending}>Renvoyer et lancer la génération</button><button type="button" disabled={sending} onClick={() => sendRevision(false)}>Renvoyer sans lancer</button></div>
       </form>
+      {dialog}
     </Dialog>
+    {sched.dialog}
+  </>
   );
 }
 

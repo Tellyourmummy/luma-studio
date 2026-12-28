@@ -217,6 +217,8 @@ details.brief:not([open])>summary{border-bottom:0}
 .dlg.narrow{width:min(680px,100%)}
 .dlg header{display:flex;align-items:center;gap:12px}
 .dlg header h2{font-size:18px;margin-right:auto}
+.dlg header .st,.dlg header button{flex-shrink:0;white-space:nowrap}
+@media(max-width:640px){.dlg header{flex-wrap:wrap}.dlg header h2{flex:1 0 100%}.dlg header .x{margin-left:auto}}
 .slides{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px}
 .slides figure{margin:0;flex:none;width:min(220px,70vw);display:grid;gap:6px}
 .slides .thumb{border-radius:10px}
