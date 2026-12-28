@@ -6,6 +6,7 @@ import { PRESETS, animFrame, animTotal, type Layer } from '@/lib/anim';
 import { encodeMp4, saveVideo, defaultDuration } from '@/lib/video';
 import { fmtDate, isHttps, isVertical, plain } from '@/lib/constants';
 import { supabase } from '@/lib/supabase/client';
+import { reviewError, reviewState, unvalidateItem, validateItem } from '@/lib/review';
 import type { Item, Missing } from '@/lib/types';
 import { useLaunch } from './Launch';
 import { CaptionEditor } from './CaptionEditor';
@@ -23,6 +24,15 @@ export function ItemDetail({ item: i, url, onClose, onStudio }: { item: Item; ur
   async function setAnimated(on: boolean) {
     const { error } = await supabase().from('items').update({ animated: on }).eq('id', i.id);
     toast(error ? 'Enregistrement impossible : ' + error.message : on ? 'Marqué comme animé.' : 'Marqué comme image fixe.');
+  }
+  const review = reviewState(i);
+  async function setValidated(on: boolean) {
+    setSending(true);
+    try {
+      const done = on ? await validateItem(i.id, i.updated_at) : await unvalidateItem(i.id);
+      toast(!done ? 'Ce contenu vient de changer : regarde-le à nouveau.' : on ? 'Contenu validé.' : 'Validation retirée : le contenu est de nouveau à valider.');
+    } catch (e) { toast('Enregistrement impossible : ' + reviewError((e as Error).message)); }
+    setSending(false);
   }
   /** La fiche reste ouverte : le statut s'y met à jour, et le post peut être programmé dès que le nouveau visuel est prêt. */
   async function sendRevision(andLaunch: boolean) {
@@ -54,6 +64,8 @@ export function ItemDetail({ item: i, url, onClose, onStudio }: { item: Item; ur
         </div>
       )}
       <div className="acts">
+        {review === 'a_valider' && <button type="button" className="pri" disabled={sending} onClick={() => setValidated(true)}>Valider</button>}
+        {review === 'valide' && <button type="button" disabled={sending} onClick={() => setValidated(false)}>Retirer la validation</button>}
         {isHttps(i.figma_url) && <a className="btn" href={i.figma_url} target="_blank" rel="noopener noreferrer">Ouvrir dans Figma ↗</a>}
         {i.status === 'pret' && <button type="button" onClick={() => itemImages(i)}>Images (PNG/ZIP)</button>}
         {i.status === 'pret' && v && <button className="pri" type="button" onClick={onStudio}>Studio vidéo</button>}

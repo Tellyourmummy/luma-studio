@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { CircleCheck } from 'lucide-react';
 import { Bar, ConfirmButton, Kpi, NetTag, Seg, Status, TypeTag, useToast } from '@/components/ui';
 import { useLaunch } from '@/components/Launch';
 import { DeleteBatchDialog } from '@/components/DeleteBatch';
@@ -13,10 +14,11 @@ import { Layers, Preview, batchZip, isAnimated, itemImages, itemPaths } from '@/
 import { useLive, useSignedUrls } from '@/lib/hooks';
 import { NETWORKS, ST, fmtDate, isHttps, isVertical, norm, plain, type Network } from '@/lib/constants';
 import { supabase } from '@/lib/supabase/client';
+import { batchState, reviewCounts, reviewState } from '@/lib/review';
 import type { Batch, Item } from '@/lib/types';
 
-const STC: Record<string, string> = { pret: 'var(--ok)', en_cours: 'var(--honey)', en_attente: 'var(--line)', a_reprendre: 'var(--car)', visuel_manquant: 'var(--warn)', erreur: 'var(--err)' };
-type Filter = 'tous' | 'anim' | 'pret' | 'fournir' | 'attente';
+const STC: Record<string, string> = { programme: 'var(--info)', valide: 'var(--ok)', a_valider: 'var(--orange)', en_cours: 'var(--honey)', en_attente: 'var(--line)', a_reprendre: 'var(--car)', visuel_manquant: 'var(--warn)', erreur: 'var(--err)' };
+type Filter = 'tous' | 'anim' | 'a_valider' | 'valide' | 'programme' | 'fournir' | 'attente';
 
 export default function BatchPage() {
   const { id } = useParams<{ id: string }>();
@@ -40,13 +42,16 @@ export default function BatchPage() {
   if (!b) return <main className="content"><p className="empty">Chargement du batch…</p></main>;
   const c: Record<string, number> = {};
   items.forEach((i) => (c[i.status] = (c[i.status] ?? 0) + 1));
+  const rev = reviewCounts(items);
+  const segs: Record<string, number> = { ...c, ...rev };
+  const stepOf = (i: Item) => { const s = reviewState(i); return s === 'publie' ? 'programme' : s; };
   const n = items.length || 1;
   const pending = items.some((i) => i.status === 'en_attente' || i.status === 'a_reprendre');
   const running = items.some((i) => i.status === 'en_cours') || b.status === 'demande';
   const figmaPage = items.find((i) => isHttps(i.figma_page_url))?.figma_page_url;
   const list = items.filter((i) =>
     (net === 'tous' || i.network === net) &&
-    (filter === 'tous' || (filter === 'anim' && isAnimated(i)) || (filter === 'pret' && i.status === 'pret') || (filter === 'fournir' && i.status === 'visuel_manquant') || (filter === 'attente' && i.status !== 'pret')) &&
+    (filter === 'tous' || (filter === 'anim' && isAnimated(i)) || filter === stepOf(i) || (filter === 'fournir' && i.status === 'visuel_manquant') || (filter === 'attente' && i.status !== 'pret')) &&
     (!q || norm([i.caption, i.hook, i.rubrique, i.notes].join(' ')).includes(norm(q))));
   const title = (i: Item) => (i.hook ? plain(i.hook) : i.rubrique || String(i.caption ?? '').split(/[.!?\n]/)[0]);
   const open = items.find((i) => i.id === detail);
@@ -72,7 +77,8 @@ export default function BatchPage() {
 
   return (
     <>
-      <Bar crumb={<><Link href="/batchs">Batchs</Link>{b.plan_id && <> · <Link href={`/strategie/${b.plan_id}`}>depuis la stratégie</Link></>}</>} title={<>{b.name} <Status s={b.status} /></>}>
+      <Bar crumb={<><Link href="/batchs">Batchs</Link>{b.plan_id && <> · <Link href={`/strategie/${b.plan_id}`}>depuis la stratégie</Link></>}</>} title={<>{b.name} <Status s={batchState(b, items)} /></>}>
+        {rev.a_valider > 0 && <Link className="btn pri" href={`/validation?batch=${b.id}`}><CircleCheck size={15} />Mode validation ({rev.a_valider})</Link>}
         {figmaPage && <a className="btn" href={figmaPage} target="_blank" rel="noopener noreferrer">Figma ↗</a>}
         {b.plan_id && <Link className="btn" href={`/publication?mois=${b.plan_id}`}>Publication</Link>}
         <BatchVideosButton items={items} url={url} />
@@ -85,16 +91,18 @@ export default function BatchPage() {
         <div className="kpis">
           <Kpi n={items.length} label={`${b.month ?? ''} · contenus`} />
           {NETWORKS.map((x) => <Kpi key={x.id} n={items.filter((i) => i.network === x.id).length} label={x.label} />)}
-          <Kpi n={c.pret ?? 0} label="prêts" />
+          <Kpi n={rev.a_valider} label="à valider" color={rev.a_valider ? 'var(--warn)' : undefined} />
+          <Kpi n={rev.valide} label="validés" color={rev.valide ? 'var(--ok)' : undefined} />
+          <Kpi n={rev.programme} label="programmés" color={rev.programme ? 'var(--info)' : undefined} />
           <Kpi n={(c.en_attente ?? 0) + (c.a_reprendre ?? 0)} label="à générer" />
           <Kpi n={items.filter(isAnimated).length} label="animés (vidéo)" />
           {c.visuel_manquant ? <Kpi n={c.visuel_manquant} label="visuels à fournir" color="var(--warn)" /> : null}
           {c.erreur ? <Kpi n={c.erreur} label="en erreur" color="var(--err)" /> : null}
         </div>
-        <div className="prog">{['pret', 'en_cours', 'a_reprendre', 'visuel_manquant', 'en_attente', 'erreur'].map((k) => c[k] ? <i key={k} title={`${ST[k]} : ${c[k]}`} style={{ width: `${(c[k] / n) * 100}%`, background: STC[k] }} /> : null)}</div>
+        <div className="prog">{['programme', 'valide', 'a_valider', 'en_cours', 'a_reprendre', 'visuel_manquant', 'en_attente', 'erreur'].map((k) => segs[k] ? <i key={k} title={`${ST[k]} : ${segs[k]}`} style={{ width: `${(segs[k] / n) * 100}%`, background: STC[k] }} /> : null)}</div>
         <div className="tools">
           <Seg label="Réseau" value={net} onChange={setNet} options={[['tous', 'Tous'], ...NETWORKS.map((x) => [x.id, x.label] as [Network, string])]} />
-          <Seg label="Filtre" value={filter} onChange={setFilter} options={[['tous', 'Tout'], ['anim', 'Animés'], ['pret', 'Prêts'], ...(c.visuel_manquant ? [['fournir', `À fournir (${c.visuel_manquant})`] as [Filter, string]] : []), ['attente', 'À faire']]} />
+          <Seg label="Filtre" value={filter} onChange={setFilter} options={[['tous', 'Tout'], ['anim', 'Animés'], ['a_valider', `À valider (${rev.a_valider})`], ['valide', `Validés (${rev.valide})`], ['programme', `Programmés (${rev.programme})`], ...(c.visuel_manquant ? [['fournir', `À fournir (${c.visuel_manquant})`] as [Filter, string]] : []), ['attente', 'En production']]} />
           <input className="search" type="search" placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher dans le batch" />
           <span className="sp" />
           <Seg label="Affichage" value={mode} onChange={setMode} options={[['grille', 'Grille'], ['liste', 'Liste']]} />

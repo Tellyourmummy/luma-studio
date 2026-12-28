@@ -7,6 +7,7 @@ import { saveCaption, type CaptionDraft } from './CaptionEditor';
 import { NET, fmtDate, isVertical, isVideoType, isoDay, madridToUtc } from '@/lib/constants';
 import { useLive } from '@/lib/hooks';
 import { lastVideo, scheduleContent, unscheduleContent, visualsChangedAt } from '@/lib/schedule';
+import { reviewState } from '@/lib/review';
 import type { BufferPostRow, Item, Settings } from '@/lib/types';
 
 type Url = (p?: string | null) => string | null;
@@ -16,13 +17,11 @@ const NOT_READY = 'Le post doit être prêt pour être programmé';
 const hour = (t?: string | null) => { const m = /^(\d{1,2}):(\d{2})/.exec(t ?? ''); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '18:30'; };
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Badge de programmation d'un contenu prêt (null : on garde le statut de production). */
+/** Badge d'un contenu prêt : à valider, validé, programmé ou publié (null : on garde le statut de production). */
 export function scheduleBadge(i: Item) {
-  if (i.status !== 'pret') return null;
-  if (i.buffer_status === 'planifie') return <Status s="termine" label="Programmé" />;
-  if (i.buffer_status === 'publie') return <Status s="termine" label="Publié" />;
-  if (i.buffer_status === 'en_cours') return <Status s="demande" label="Envoi…" />;
-  return null;
+  const s = reviewState(i);
+  if (!s) return null;
+  return i.buffer_status === 'en_cours' ? <Status s="demande" label="Envoi…" /> : <Status s={s} />;
 }
 
 /** La légende actuelle diffère-t-elle de celle envoyée à Buffer ? (les textes longs sont coupés dans la copie locale) */

@@ -85,6 +85,11 @@ Supabase → **SQL Editor** → colle `supabase/migrations/0008_visuels_manquant
 
 Quand une créa a besoin d'un visuel que Claude ne doit pas inventer (couverture du livre du mois, produit, logo d'un partenaire…), il réserve l'emplacement dans Figma et le contenu passe en **Visuel à fournir** (alerte Slack de fin de design, liste À faire, filtre « À fournir » du batch). Dans le batch : **Déposer le visuel** → infos du livre (titre, auteur·rice, éditeur…) et consignes → glisse le fichier (JPEG, PNG ou WebP, 15 Mo max.) → **Envoyer à Claude et lancer la génération**. Claude récupère le fichier, l'intègre à la place de l'emplacement et réexporte la créa. Rien n'est récupéré automatiquement sur le web.
 
+## Validation des contenus
+Supabase → **SQL Editor** → colle `supabase/migrations/0013_validation.sql` → **Run**.
+
+Un contenu prêt est **À valider**, puis **Validé**, puis **Programmé** (Buffer). **Batchs → Mode validation** (tous les batchs ou un seul) montre chaque post en plein écran avec sa légende ; les vidéos se lancent seules. **Valider** (V), **Refuser** (R) avec un commentaire, **Passer** (P), **Annuler** (Z), flèches pour les slides. Les refus passent « À reprendre » ; le bilan de fin propose de lancer les corrections. Une nouvelle génération ou une légende modifiée remet le contenu « À valider ». Planifier un contenu non validé reste possible, avec une confirmation pour l'envoi groupé.
+
 ## Labo de modèles
 Supabase → **SQL Editor** → colle `supabase/migrations/0007_labo.sql` → **Run**. Rien d'autre à configurer (même routine « Production »).
 
